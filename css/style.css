@@ -24,7 +24,8 @@ button:disabled { cursor: default; }
 .n { color: var(--mute); font: 13px var(--mono); white-space: nowrap; }
 
 .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 12px 20px 8px; }
-.bar strong { font-weight: 600; color: var(--strong); }
+.bar strong { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--strong); }
+.bar img { margin: -4px 0; }
 .total { margin-left: auto; color: var(--mute); font: 13px var(--mono); }
 #menu { display: none; }
 

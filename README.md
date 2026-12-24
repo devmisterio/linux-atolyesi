@@ -1,3 +1,5 @@
+<img src="images/logo.png" alt="Linux Atölyesi logosu" width="112">
+
 # Linux Atölyesi
 
 Linux temellerini okuyarak değil, komut yazarak pekiştirmek için tarayıcıda çalışan bir uygulama. Kurulum, hesap ve internet gerektirmez.
