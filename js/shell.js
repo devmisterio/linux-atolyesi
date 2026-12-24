@@ -1,0 +1,578 @@
+// Simüle Linux: makineler, dosya sistemi, bash benzeri ayrıştırıcı ve komutlar.
+(function (root) {
+  const { MAN, EXTRA, page, help, apropos } = root.LabMan;
+  const T = s => new Date(s).getTime();
+  const D0 = T('2026-11-03T09:12:00');
+
+  /* ---------- Makineler ---------- */
+  const proc = (user, pid, tty, cmd, cpu = '0.0', mem = '0.1') => ({ user, pid, tty, cmd, cpu, mem });
+  const MACHINES = {
+    atolye: {
+      host: 'atolye', ip: '10.10.14.23', os: 'Debian GNU/Linux 12 (bookworm)', osId: 'debian', kernel: '6.1.0-18-amd64',
+      version: '#1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 (2024-02-01)', disk: '40G',
+      user: { name: 'ogrenci', uid: 1000, sudo: true, groups: [[1000, 'ogrenci'], [4, 'adm'], [27, 'sudo'], [1337, 'yedekleme']] },
+      procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.6'), proc('root', 412, '?', '/lib/systemd/systemd-journald', '0.0', '0.8'), proc('root', 688, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 731, '?', '/usr/sbin/cron -f'), proc('www-data', 902, '?', 'nginx: worker process', '0.1', '0.4')],
+      socks: [['tcp', '0.0.0.0', 22, 'sshd', 688], ['tcp', '0.0.0.0', 80, 'nginx', 902], ['udp', '0.0.0.0', 68, 'dhclient', 540]]
+    },
+    depo: {
+      host: 'depo-02', ip: '10.10.20.7', os: 'Ubuntu 20.04.6 LTS', osId: 'ubuntu', kernel: '5.4.0-42-generic',
+      version: '#46-Ubuntu SMP Fri Jul 10 00:24:02 UTC 2020', disk: '80G',
+      user: { name: 'svc-web', uid: 1001, sudo: false, groups: [[1001, 'svc-web'], [998, 'docker']] },
+      procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.5'), proc('root', 655, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 803, '?', '/usr/bin/dockerd', '0.3', '3.9'), proc('mysql', 911, '?', '/usr/sbin/mysqld', '0.7', '9.2'), proc('svc-web', 1204, '?', 'node /srv/app/server.js', '0.4', '4.1')],
+      socks: [['tcp', '0.0.0.0', 22, 'sshd', 655], ['tcp', '0.0.0.0', 8080, 'node', 1204], ['tcp', '127.0.0.1', 3306, 'mysqld', 911]]
+    }
+  };
+  const SERVICE = { 22: 'ssh', 80: 'http', 68: 'bootpc', 3306: 'mysql', 8080: 'http-alt', 51544: '51544' };
+  const PEER = '10.10.14.5';
+
+  /* ---------- Dosya sistemi ---------- */
+  function buildFs(m) {
+    const top = { dir: true, kids: {}, owner: 'root', group: 'root', mode: 0o755, mtime: D0 };
+    const u = m.user.name;
+    const add = (path, content, o = {}) => {
+      const parts = path.split('/').filter(Boolean); let n = top;
+      parts.forEach((p, i) => {
+        if (!n.kids[p]) {
+          const last = i === parts.length - 1, dir = !last || content === null;
+          n.kids[p] = { dir, owner: n.owner, group: n.group, mode: dir ? 0o755 : 0o644, mtime: D0 };
+          if (dir) n.kids[p].kids = {}; else n.kids[p].text = content;
+          if (last) Object.assign(n.kids[p], o);
+        }
+        n = n.kids[p];
+      });
+    };
+    ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'run', 'sbin', 'srv', 'sys', 'usr/bin', 'usr/sbin', 'var/log', 'var/www'].forEach(d => add('/' + d, null));
+    add('/tmp', null, { mode: 0o1777 });
+    add('/root', null, { mode: 0o700 });
+    add('/root/not.txt', 'root kullanıcısının ev dizini /home altında değil, /root dizinindedir.\n');
+    add('/etc/hostname', m.host + '\n');
+    add('/etc/hosts', `127.0.0.1\tlocalhost\n127.0.1.1\t${m.host}\n`);
+    add('/etc/os-release', `PRETTY_NAME="${m.os}"\nID=${m.osId}\n`);
+    add('/etc/shells', '/bin/sh\n/bin/bash\n/usr/bin/zsh\n');
+    add('/etc/passwd', `root:x:0:0:root:/root:/bin/bash\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\n${u}:x:${m.user.uid}:${m.user.uid}::/home/${u}:/bin/bash\n`);
+    add('/etc/shadow', 'root:*:20000:0:99999:7:::\n', { mode: 0o640, group: 'shadow' });
+    add('/proc/version', `Linux version ${m.kernel} ${m.version}\n`);
+    add('/var/log/auth.log', `Nov  3 09:12:01 ${m.host} sshd[1311]: Accepted publickey for ${u} from ${PEER} port 51544 ssh2\n`, { mode: 0o640, group: 'adm' });
+    add('/var/log/syslog', `Nov  3 09:10:22 ${m.host} kernel: Linux version ${m.kernel}\nNov  3 09:10:31 ${m.host} systemd[1]: Started OpenBSD Secure Shell server.\n`, { mode: 0o640, group: 'adm' });
+    const H = '/home/' + u, own = { owner: u, group: u };
+    add(H, null, own);
+    add(H + '/.bashrc', "# Etkileşimli bash oturumlarında okunur.\nPS1='\\u@\\h:\\w\\$ '\n", own);
+    add(H + '/.profile', '# Login shell tarafından okunur.\n', own);
+    add(H + '/.bash_history', 'ls\ncd /var/log\nuname -a\n', { ...own, mode: 0o600 });
+    if (u === 'ogrenci') {
+      ['Belgeler', 'Indirilenler', 'Resimler'].forEach((d, i) => add(`${H}/${d}`, null, { ...own, mtime: T(`2026-10-1${i}T14:20:00`) }));
+      add(H + '/Belgeler/komutlar.txt', 'man     -> ayrintili kilavuz\n--help  -> kisa yardim\napropos -> aciklamalarda arama\n', own);
+      add(H + '/notlar.txt', 'Linux Fundamentals calisma notlari\n', { ...own, mtime: T('2026-11-02T18:40:00') });
+      add(H + '/rapor.txt', 'Haftalik rapor\n'.repeat(40), { ...own, mtime: T('2026-10-21T11:05:00') });
+      add(H + '/yedek.tar', '', { ...own, size: 5242880, mtime: T('2026-09-30T23:00:00') });
+    } else {
+      add('/srv/app', null, own);
+      add('/srv/app/server.js', "require('http').createServer().listen(8080);\n", own);
+    }
+    return top;
+  }
+
+  /* ---------- Ayrıştırma ---------- */
+  class ShellError extends Error {}
+  function lex(line) {
+    const toks = []; let i = 0;
+    while (i < line.length) {
+      const ch = line[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '#') break;
+      const op = ['2>&1', '2>>', '2>', '&&', '||', '>>', '|', ';', '>', '<', '&'].find(o => line.startsWith(o, i));
+      if (op) { toks.push({ op }); i += op.length; continue; }
+      let raw = '', q = null;
+      while (i < line.length) {
+        const c = line[i];
+        if (q) {
+          if (c === '\\' && q === '"' && i + 1 < line.length) { raw += c + line[i + 1]; i += 2; continue; }
+          if (c === q) q = null;
+          raw += c; i++; continue;
+        }
+        if (/[\s|;&<>]/.test(c)) break;
+        if (c === '\\' && i + 1 < line.length) { raw += c + line[i + 1]; i += 2; continue; }
+        if (c === '"' || c === "'") q = c;
+        raw += c; i++;
+      }
+      if (q) throw new ShellError(`bash: unexpected EOF while looking for matching \`${q}'`);
+      toks.push({ raw });
+    }
+    return toks;
+  }
+
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const hms = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const DEFAULT_PS1 = '\\u@\\h:\\w\\$ ';
+
+  // "-la --all x" -> { f:Set, rest:[] }; bilinmeyen seçenekte gerçek hata metni
+  function opts(name, args, short, long = {}) {
+    const f = new Set(), rest = []; let end = false;
+    for (const a of args) {
+      if (end || a === '-' || a[0] !== '-') rest.push(a);
+      else if (a === '--') end = true;
+      else if (a.startsWith('--')) {
+        const k = long[a.slice(2)];
+        if (!k) throw new ShellError(`${name}: unrecognized option '${a}'\nTry '${name} --help' for more information.`);
+        f.add(k);
+      } else for (const c of a.slice(1)) {
+        if (!short.includes(c)) throw new ShellError(`${name}: invalid option -- '${c}'\nTry '${name} --help' for more information.`);
+        f.add(c);
+      }
+    }
+    return { f, rest };
+  }
+
+  class Shell {
+    constructor(machine = 'atolye') {
+      this.machineId = machine; this.m = MACHINES[machine]; this.fs = buildFs(this.m);
+      this.history = []; this.sessions = []; this.code = 0;
+      this.login(this.m.user.name);
+    }
+    get s() { return this.sessions[this.sessions.length - 1]; }
+    get user() { return this.s.user; }
+    get cwd() { return this.s.cwd; }
+    get vars() { return this.s.vars; }
+    login(user, cwd) {
+      const home = user === 'root' ? '/root' : '/home/' + user;
+      this.sessions.push({ user, home, cwd: cwd || home, prev: null, exported: new Set(['SHELL', 'PWD', 'LOGNAME', 'HOME', 'LANG', 'TERM', 'USER', 'PATH']),
+        vars: { SHELL: '/bin/bash', PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HOSTNAME: this.m.host } });
+    }
+    groups(user = this.user) { return user === 'root' ? [[0, 'root']] : this.m.user.groups; }
+    uid(user = this.user) { return user === 'root' ? 0 : this.m.user.uid; }
+    tilde(p) { const h = this.s.home; return p === h ? '~' : p.startsWith(h + '/') ? '~' + p.slice(h.length) : p; }
+
+    prompt() {
+      const d = new Date(), h12 = pad(d.getHours() % 12 || 12);
+      const map = { u: this.user, h: this.m.host.split('.')[0], H: this.m.host, w: this.tilde(this.cwd), W: this.cwd === this.s.home ? '~' : this.cwd.split('/').pop() || '/', $: this.user === 'root' ? '#' : '$', d: `${DAY[d.getDay()]} ${MON[d.getMonth()]} ${pad(d.getDate())}`, t: hms(d), T: h12 + hms(d).slice(2), '@': `${h12}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`, A: hms(d).slice(0, 5), n: '\n', r: '', s: 'bash', j: '0', '\\': '\\', '[': '', ']': '', e: '' };
+      return (this.vars.PS1 || '')
+        .replace(/\\D\{([^}]*)\}/g, (_, f) => (f || '%H:%M:%S').replace(/%([YmdHMS])/g, (x, c) => ({ Y: d.getFullYear(), m: pad(d.getMonth() + 1), d: pad(d.getDate()), H: pad(d.getHours()), M: pad(d.getMinutes()), S: pad(d.getSeconds()) })[c]))
+        .replace(/\\(.)/g, (x, c) => (c in map ? map[c] : x));
+    }
+
+    /* yol ve izin */
+    abs(p) {
+      const out = [];
+      ((p[0] === '/' ? '' : this.cwd) + '/' + p).split('/').forEach(x => { if (x === '..') out.pop(); else if (x && x !== '.') out.push(x); });
+      return '/' + out.join('/');
+    }
+    can(n, bit) {
+      if (this.user === 'root') return true;
+      const sh = n.owner === this.user ? 6 : this.groups().some(g => g[1] === n.group) ? 3 : 0;
+      return !!((n.mode >> sh) & bit);
+    }
+    node(p) {
+      let n = this.fs;
+      for (const x of this.abs(p).split('/').filter(Boolean)) {
+        if (!n.dir) throw new ShellError('Not a directory');
+        if (!this.can(n, 1)) throw new ShellError('Permission denied');
+        n = Object.hasOwn(n.kids, x) ? n.kids[x] : null;
+        if (!n) throw new ShellError('No such file or directory');
+      }
+      return n;
+    }
+    read(name, p) {
+      let n; try { n = this.node(p); } catch (e) { throw new ShellError(`${name}: ${p}: ${e.message}`); }
+      if (n.dir) throw new ShellError(`${name}: ${p}: Is a directory`);
+      if (!this.can(n, 4)) throw new ShellError(`${name}: ${p}: Permission denied`);
+      return n.text;
+    }
+    write(p, text, append) {
+      if (p === '/dev/null') return;
+      const full = this.abs(p), cut = full.lastIndexOf('/'), base = full.slice(cut + 1);
+      let parent, cur;
+      try { parent = this.node(full.slice(0, cut) || '/'); } catch (e) { throw new ShellError(`bash: ${p}: ${e.message}`); }
+      if (!parent.dir) throw new ShellError(`bash: ${p}: Not a directory`);
+      cur = base && Object.hasOwn(parent.kids, base) ? parent.kids[base] : null;
+      if (!base || (cur && cur.dir)) throw new ShellError(`bash: ${p}: Is a directory`);
+      if (!this.can(cur || parent, 2)) throw new ShellError(`bash: ${p}: Permission denied`);
+      if (cur) { cur.text = append ? cur.text + text : text; delete cur.size; cur.mtime = Date.now(); }
+      else parent.kids[base] = { dir: false, text, owner: this.user, group: this.groups()[0][1], mode: 0o644, mtime: Date.now() };
+    }
+
+    /* kelime genişletme */
+    expand(raw) {
+      let out = '', q = null, quoted = false, glob = false;
+      if (raw === '~' || raw.startsWith('~/')) { out = this.s.home; raw = raw.slice(1); }
+      for (let i = 0; i < raw.length; i++) {
+        const c = raw[i];
+        if (q === "'") { if (c === "'") q = null; else out += c; continue; }
+        if (c === '\\') {
+          const n = raw[++i];
+          if (n === undefined) out += '\\';
+          else out += q === '"' && !'$"\\`'.includes(n) ? '\\' + n : n;
+          continue;
+        }
+        if (c === '"') { q = q ? null : '"'; quoted = true; continue; }
+        if (c === "'" && !q) { q = "'"; quoted = true; continue; }
+        if (c === '`' || (c === '$' && raw[i + 1] === '(')) throw new ShellError('Simülasyon: komut yerine koyma ($(...) ve `...`) henüz desteklenmiyor.');
+        if (c === '$') {
+          const m = /^\$(?:\{(\w+)\}|(\w+)|(\?))/.exec(raw.slice(i));
+          if (m) { const k = m[1] || m[2]; out += m[3] ? this.code : Object.hasOwn(this.vars, k) ? this.vars[k] : ''; i += m[0].length - 1; continue; }
+        }
+        if (c === '*' && !q) glob = true;
+        out += c;
+      }
+      if (!out && !quoted) return [];
+      if (glob) {
+        const cut = out.lastIndexOf('/') + 1, dir = out.slice(0, cut), pat = out.slice(cut);
+        const re = new RegExp('^' + pat.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+        try {
+          const hit = Object.keys(this.node(dir || '.').kids || {}).filter(k => re.test(k) && (pat[0] === '.' || k[0] !== '.')).sort();
+          if (hit.length) return hit.map(k => dir + k);
+        } catch (e) { /* eşleşme yoksa bash deseni olduğu gibi bırakır */ }
+      }
+      return [out];
+    }
+
+    /* çalıştırma */
+    run(line) {
+      const res = { line, out: '', err: '', chunks: [], code: 0, ran: [], clear: false, pager: null };
+      const emit = (kind, t) => { if (t) { res[kind] += t; res.chunks.push([kind, t]); } };
+      if (!line.trim()) return res;
+      this.history.push(line);
+      try {
+        const toks = lex(line); let i = 0, skip = false;
+        while (i < toks.length) {
+          const pipe = [{ words: [], redir: [] }]; let sep = null;
+          for (; i < toks.length; i++) {
+            const t = toks[i], cur = pipe[pipe.length - 1];
+            if (t.raw !== undefined) { cur.words.push(t.raw); continue; }
+            if (t.op === '|') { pipe.push({ words: [], redir: [] }); continue; }
+            if (t.op === '2>&1') { cur.redir.push([t.op]); continue; }
+            if (['>', '>>', '2>', '2>>', '<'].includes(t.op)) {
+              if (!toks[i + 1] || toks[i + 1].raw === undefined) throw new ShellError("bash: syntax error near unexpected token `newline'");
+              cur.redir.push([t.op, toks[++i].raw]); continue;
+            }
+            if (t.op === '&') throw new ShellError('Simülasyon: arka planda çalıştırma (&) henüz desteklenmiyor.');
+            sep = t.op; i++; break;
+          }
+          if (pipe.some(c => !c.words.length && !c.redir.length)) throw new ShellError(`bash: syntax error near unexpected token \`${sep || '|'}'`);
+          if (!skip) this.pipeline(pipe, res, emit);
+          skip = (sep === '&&' && this.code !== 0) || (sep === '||' && this.code === 0);
+        }
+      } catch (e) {
+        if (!(e instanceof ShellError)) throw e;
+        emit('err', e.message + '\n'); this.code = 2;
+      }
+      res.code = this.code;
+      return res;
+    }
+    pipeline(pipe, res, emit) {
+      let stdin = null;
+      pipe.forEach((c, idx) => {
+        const last = idx === pipe.length - 1; let r;
+        try {
+          const redir = c.redir.map(([op, w]) => [op, w && this.expand(w)[0]]);
+          const outTo = redir.filter(x => x[0][0] === '>').pop(), errTo = redir.filter(x => x[0] === '2>' || x[0] === '2>>').pop(), inFrom = redir.filter(x => x[0] === '<').pop();
+          if (outTo) this.write(outTo[1], '', outTo[0] === '>>');
+          if (inFrom) stdin = this.read('bash', inFrom[1]);
+          r = this.simple(c.words, stdin, last && !outTo, res);
+          if (redir.some(x => x[0] === '2>&1')) { r.out += r.err; r.err = ''; }
+          if (errTo) { this.write(errTo[1], r.err, errTo[0] === '2>>'); r.err = ''; }
+          if (outTo) { this.write(outTo[1], r.out, true); r.out = ''; }
+        } catch (e) {
+          if (!(e instanceof ShellError)) throw e;
+          r = { out: '', err: e.message + '\n', code: 1 };
+        }
+        emit('err', r.err);
+        if (last) { emit('out', r.out); this.code = r.code; }
+        stdin = r.out;
+      });
+    }
+    simple(raws, stdin, tty, res) {
+      const words = []; let assign = [], i = 0;
+      while (i < raws.length && /^[A-Za-z_]\w*=/.test(raws[i])) {
+        const eq = raws[i].indexOf('=');
+        assign.push([raws[i].slice(0, eq), this.expand(raws[i].slice(eq + 1)).join(' ')]); i++;
+      }
+      for (; i < raws.length; i++) {
+        const isExport = words[0] === 'export' && /^\w+=/.test(raws[i]), eq = raws[i].indexOf('=');
+        if (isExport) words.push(raws[i].slice(0, eq + 1) + this.expand(raws[i].slice(eq + 1)).join(' '));
+        else words.push(...this.expand(raws[i]));
+      }
+      if (!words.length) { assign.forEach(([k, v]) => { this.vars[k] = v; }); return { out: '', err: '', code: 0 }; }
+      return this.exec(words, stdin, tty, res);
+    }
+    exec([name, ...args], stdin, tty, res) {
+      let r = { out: '', err: '', code: 0 };
+      try {
+        const fn = Object.hasOwn(commands, name) ? commands[name] : null;
+        if (!fn) {
+          const known = EXTRA.some(e => e[0] === name && e[1] !== 5) || REAL.includes(name);
+          throw Object.assign(new ShellError(`bash: ${name}: command not found` + (known ? '\n(Simülasyon: bu komut gerçek Linux\'ta var, burada henüz yok.)' : '')), { code: 127 });
+        }
+        let v;
+        if (name !== 'echo' && name !== 'sudo' && (args[0] === '--help' || (args.includes('--help') && !args.includes('--')) || (MAN[name].shortHelp && args[0] === '-h'))) v = help(name);
+        else v = fn(this, args, { stdin, tty, res });
+        if (typeof v === 'string') r.out = v; else if (v) r = { ...r, ...v };
+      } catch (e) {
+        if (!(e instanceof ShellError)) throw e;
+        r = { out: '', err: e.message + '\n', code: e.code || 1 };
+      }
+      res.ran.push({ name, args, ...r });
+      return r;
+    }
+
+    complete(line) {
+      const m = /(^|.*[\s|;&])([^\s|;&]*)$/.exec(line), head = m[1], word = m[2];
+      let list;
+      if (/^\s*$|[|;&]\s*$/.test(head) && !word.includes('/')) list = Object.keys(commands).filter(c => c.startsWith(word)).map(c => c + ' ');
+      else {
+        const cut = word.lastIndexOf('/') + 1, dir = word.slice(0, cut), base = word.slice(cut);
+        try {
+          const n = this.node(dir.replace(/^~(?=\/)/, this.s.home) || '.');
+          if (!this.can(n, 4)) return { line, list: [] };
+          list = Object.keys(n.kids || {}).filter(k => k.startsWith(base) && (base[0] === '.' || k[0] !== '.')).sort().map(k => dir + k + (n.kids[k].dir ? '/' : ' '));
+        } catch (e) { list = []; }
+      }
+      if (!list.length) return { line, list: [] };
+      if (list.length === 1) return { line: head + list[0], list: [] };
+      let p = list[0]; for (const x of list) while (!x.startsWith(p)) p = p.slice(0, -1);
+      return { line: head + p, list: p.length > word.length ? [] : list.map(x => x.trim()) };
+    }
+  }
+
+  /* ---------- Komutlar ---------- */
+  const REAL = ['touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'source', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
+  const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
+  const human = b => b < 1024 ? String(b) : b < 1048576 ? (b / 1024 < 10 ? (b / 1024).toFixed(1) : Math.ceil(b / 1024)) + 'K' : (b / 1048576 < 10 ? (b / 1048576).toFixed(1) : Math.ceil(b / 1048576)) + 'M';
+  const perms = n => (n.dir ? 'd' : '-') + [6, 3, 0].map(s => 'rwx'.split('').map((c, i) => (n.mode >> s) & (4 >> i) ? c : '-').join('')).join('').replace(/.$/, c => n.mode & 0o1000 ? 't' : c);
+  const when = t => { const d = new Date(t); return `${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const lines = t => { const a = t.split('\n'); if (a[a.length - 1] === '') a.pop(); return a; };
+  const inputs = (sh, name, files, stdin) => files.length ? files.map(f => f === '-' ? stdin || '' : sh.read(name, f)) : stdin !== null ? [stdin] : (() => { throw new ShellError(`${name}: bir dosya adı ver veya pipe (|) ile girdi gönder. (Simülasyon klavyeden girdi beklemez.)`); })();
+  const procs = sh => {
+    const l = [...sh.m.procs, proc(sh.m.user.name, 1311, 'pts/0', '-bash', '0.0', '0.5')];
+    if (sh.sessions.length > 1) l.push(proc('root', 1402, 'pts/0', '-bash', '0.0', '0.5'));
+    return l;
+  };
+  const socketRows = (sh, f) => {
+    const rows = sh.m.socks.map(([p, a, port, name, pid]) => ({ p, state: p === 'udp' ? 'UNCONN' : 'LISTEN', a, port, pa: '0.0.0.0', pp: '*', name, pid }));
+    rows.push({ p: 'tcp', state: 'ESTAB', a: sh.m.ip, port: 22, pa: PEER, pp: 51544, name: 'sshd', pid: 1309 });
+    const both = !f.has('t') && !f.has('u');
+    return rows.filter(r => (both || f.has(r.p[0])) && (f.has('a') || (f.has('l') ? r.state !== 'ESTAB' : r.state === 'ESTAB')))
+      .map(r => { const o = sh.m.procs.find(x => x.pid === r.pid); return { ...r, see: sh.user === 'root' || (o && o.user === sh.user) }; });
+  };
+  const port = (f, p) => f.has('n') ? p : SERVICE[p] || p;
+  const SOCK_LONG = { listening: 'l', all: 'a', tcp: 't', udp: 'u', numeric: 'n', processes: 'p', program: 'p' };
+  const headTail = (name, pick) => (sh, args, { stdin }) => {
+    let n = 10; const files = [];
+    for (let i = 0; i < args.length; i++) {
+      const m = /^-(?:n)?(\d+)$/.exec(args[i]);
+      if (m) n = +m[1];
+      else if (args[i] === '-n') { n = Number(args[++i]); if (!Number.isInteger(n) || n < 0) throw new ShellError(`${name}: invalid number of lines: '${args[i] ?? ''}'`); }
+      else if (args[i][0] === '-' && args[i] !== '-') throw new ShellError(`${name}: invalid option -- '${args[i].slice(1)}'\nTry '${name} --help' for more information.`);
+      else files.push(args[i]);
+    }
+    return inputs(sh, name, files, stdin).map(t => pick(lines(t), n).map(l => l + '\n').join('')).join('');
+  };
+
+  const commands = {
+    ls(sh, args, { tty }) {
+      const { f, rest } = opts('ls', args.map(a => a === '--sort=size' ? '-S' : a === '--sort=time' ? '-t' : a), 'aAdhlrRSt1', { all: 'a', 'almost-all': 'A', directory: 'd', 'human-readable': 'h', reverse: 'r', recursive: 'R' });
+      let out = '', err = '';
+      const order = es => { es.sort((a, b) => f.has('S') ? size(b[1]) - size(a[1]) || a[0].localeCompare(b[0]) : f.has('t') ? b[1].mtime - a[1].mtime || a[0].localeCompare(b[0]) : a[0].replace(/^\.+/, '').localeCompare(b[0].replace(/^\.+/, ''))); if (f.has('r')) es.reverse(); return es; };
+      const show = es => {
+        if (f.has('l')) {
+          const rows = es.map(([k, n]) => [perms(n), n.dir ? '2' : '1', n.owner, n.group, f.has('h') ? human(size(n)) : String(size(n)), when(n.mtime), k]);
+          const w = i => Math.max(0, ...rows.map(r => r[i].length));
+          return rows.map(r => `${r[0]} ${r[1]} ${r[2].padEnd(w(2))} ${r[3].padEnd(w(3))} ${r[4].padStart(w(4))} ${r[5]} ${r[6]}\n`).join('');
+        }
+        const ns = es.map(e => e[0]);
+        return !ns.length ? '' : tty && !f.has('1') ? ns.join('  ') + '\n' : ns.join('\n') + '\n';
+      };
+      const dir = (label, n, title) => {
+        if (!sh.can(n, 4)) { err += `ls: cannot open directory '${label}': Permission denied\n`; return; }
+        let es = Object.entries(n.kids).filter(([k]) => f.has('a') || f.has('A') || k[0] !== '.');
+        const kids = order(es.slice());
+        if (f.has('a')) es = [['.', n], ['..', sh.fs], ...es];
+        out += (title ? `${out ? '\n' : ''}${label}:\n` : '') + (f.has('l') ? `total ${es.reduce((t, e) => t + Math.ceil(size(e[1]) / 4096) * 4, 0)}\n` : '') + show(order(es));
+        if (f.has('R')) kids.filter(e => e[1].dir).forEach(([k, c]) => dir(label.replace(/\/$/, '') + '/' + k, c, true));
+      };
+      const files = [], dirs = [];
+      (rest.length ? rest : ['.']).forEach(p => {
+        try { const n = sh.node(p); (n.dir && !f.has('d') ? dirs : files).push([p, n]); } catch (e) { if (!(e instanceof ShellError)) throw e; err += `ls: cannot access '${p}': ${e.message}\n`; }
+      });
+      out += show(order(files));
+      dirs.forEach(([p, n]) => dir(p, n, rest.length > 1 || f.has('R')));
+      return { out, err, code: err ? 2 : 0 };
+    },
+    cd(sh, args) {
+      if (args.length > 1) throw new ShellError('bash: cd: too many arguments');
+      let p = args[0] ?? sh.s.home, out = '';
+      if (p === '-') { if (!sh.s.prev) throw new ShellError('bash: cd: OLDPWD not set'); p = sh.s.prev; out = p + '\n'; }
+      let n; try { n = sh.node(p); } catch (e) { throw new ShellError(`bash: cd: ${p}: ${e.message}`); }
+      if (!n.dir) throw new ShellError(`bash: cd: ${p}: Not a directory`);
+      if (!sh.can(n, 1)) throw new ShellError(`bash: cd: ${p}: Permission denied`);
+      sh.s.prev = sh.cwd; sh.s.cwd = sh.abs(p); sh.vars.OLDPWD = sh.s.prev; sh.vars.PWD = sh.cwd;
+      return out;
+    },
+    pwd: sh => sh.cwd + '\n',
+    cat(sh, args, { stdin }) {
+      const { f, rest } = opts('cat', args, 'n', { number: 'n' });
+      let out = '', err = '';
+      if (!rest.length) out = inputs(sh, 'cat', [], stdin)[0];
+      rest.forEach(p => { try { out += sh.read('cat', p); } catch (e) { if (!(e instanceof ShellError)) throw e; err += e.message + '\n'; } });
+      if (f.has('n')) out = lines(out).map((l, i) => `${String(i + 1).padStart(6)}  ${l}\n`).join('');
+      return { out, err, code: err ? 1 : 0 };
+    },
+    echo: (sh, args) => args[0] === '-n' ? args.slice(1).join(' ') : args.join(' ') + '\n',
+    whoami: sh => sh.user + '\n',
+    id(sh, args) {
+      const { f, rest } = opts('id', args, 'gGnu', { group: 'g', groups: 'G', name: 'n', user: 'u' });
+      const u = rest[0] || sh.user;
+      if (u !== 'root' && u !== sh.m.user.name) throw new ShellError(`id: '${u}': no such user`);
+      const g = sh.groups(u), nm = f.has('n') ? 1 : 0;
+      if (f.has('u')) return (nm ? u : sh.uid(u)) + '\n';
+      if (f.has('g')) return g[0][nm] + '\n';
+      if (f.has('G')) return g.map(x => x[nm]).join(' ') + '\n';
+      if (nm) throw new ShellError('id: cannot print only names or real IDs in default format');
+      return `uid=${sh.uid(u)}(${u}) gid=${g[0][0]}(${g[0][1]}) groups=${g.map(x => `${x[0]}(${x[1]})`).join(',')}\n`;
+    },
+    groups: sh => sh.groups().map(g => g[1]).join(' ') + '\n',
+    hostname(sh, args) {
+      const { f, rest } = opts('hostname', args, 'I', { 'all-ip-addresses': 'I' });
+      if (rest.length) throw new ShellError(sh.user === 'root' ? 'Simülasyon: hostname değiştirme desteklenmiyor.' : 'hostname: you must be root to change the host name');
+      return f.has('I') ? sh.m.ip + ' \n' : sh.m.host + '\n';
+    },
+    uname(sh, args) {
+      const { f, rest } = opts('uname', args, 'asnrvmo', { all: 'a', 'kernel-name': 's', nodename: 'n', 'kernel-release': 'r', 'kernel-version': 'v', machine: 'm', 'operating-system': 'o' });
+      if (rest.length) throw new ShellError(`uname: extra operand '${rest[0]}'\nTry 'uname --help' for more information.`);
+      const v = { s: 'Linux', n: sh.m.host, r: sh.m.kernel, v: sh.m.version, m: 'x86_64', o: 'GNU/Linux' };
+      return Object.keys(v).filter(k => f.has('a') || f.has(k) || (!f.size && k === 's')).map(k => v[k]).join(' ') + '\n';
+    },
+    man(sh, args, { tty, res }) {
+      if (args[0] === '-k' || args[0] === '--apropos') return commands.apropos(sh, args.slice(1));
+      const sec = /^[1-8]$/.test(args[0]) && args[1] ? +args[0] : null, name = sec ? args[1] : args[0];
+      if (!name) throw new ShellError("What manual page do you want?\nFor example, try 'man man'.");
+      const p = page(name, sec);
+      if (!p) throw Object.assign(new ShellError(`No manual entry for ${name}${sec ? ` in section ${sec}` : ''}` + (MAN[name] && MAN[name].builtin ? `\n(${name} bash'in içinde yerleşik bir komut. "${name} --help" dene.)` : '')), { code: 16 });
+      if (tty) { res.pager = { title: `${name}(${p.sec})`, text: p.text }; return { out: '', page: p.text }; }
+      return p.text + '\n';
+    },
+    apropos(sh, args) {
+      if (!args.length) throw new ShellError('apropos what?');
+      const t = apropos(args);
+      if (!t) throw Object.assign(new ShellError(`${args.join(' ')}: nothing appropriate.`), { code: 16 });
+      return t + '\n';
+    },
+    env(sh, args) {
+      if (args.length) throw new ShellError('Simülasyon: env burada yalnızca değişkenleri listeler.');
+      return [...sh.s.exported].filter(k => k in sh.vars).map(k => `${k}=${sh.vars[k]}\n`).join('');
+    },
+    printenv(sh, args) {
+      if (!args.length) return commands.env(sh, []);
+      const v = args.filter(k => sh.s.exported.has(k) && k in sh.vars);
+      return { out: v.map(k => sh.vars[k] + '\n').join(''), code: v.length === args.length ? 0 : 1 };
+    },
+    export(sh, args) {
+      if (!args.length) return [...sh.s.exported].sort().map(k => `declare -x ${k}="${sh.vars[k] ?? ''}"\n`).join('');
+      args.forEach(a => { const eq = a.indexOf('='), k = eq < 0 ? a : a.slice(0, eq); if (!/^[A-Za-z_]\w*$/.test(k)) throw new ShellError(`bash: export: \`${a}': not a valid identifier`); if (eq >= 0) sh.vars[k] = a.slice(eq + 1); sh.s.exported.add(k); });
+    },
+    ps(sh, args) {
+      const a = args.join('').replace(/-/g, ''), bad = a.replace(/[auxef]/g, '');
+      if (bad) throw new ShellError(`error: unsupported option '${bad}' (Simülasyon: ps, ps aux ve ps -ef çalışır.)`);
+      const dash = args.some(x => x[0] === '-'), full = a.includes('u') && !dash, every = dash ? a.includes('e') || a.includes('x') : a.includes('x');
+      const me = procs(sh).concat(proc(sh.user, 1477, 'pts/0', ['ps', ...args].join(' ')));
+      const list = me.filter(p => every || (a.includes('a') ? p.tty !== '?' : p.tty !== '?' && p.user === sh.user));
+      if (full) return 'USER         PID %CPU %MEM TTY      STAT START   TIME COMMAND\n' + list.map(p => `${p.user.padEnd(9)} ${String(p.pid).padStart(6)}  ${p.cpu}  ${p.mem} ${p.tty.padEnd(8)} ${p.cmd.startsWith('ps') ? 'R+  ' : 'Ss  '} 09:10   0:00 ${p.cmd}\n`).join('');
+      if (dash && a.includes('f')) return 'UID          PID    PPID  C STIME TTY          TIME CMD\n' + list.map(p => `${p.user.padEnd(9)} ${String(p.pid).padStart(6)} ${String(p.pid === 1 ? 0 : p.cmd.startsWith('ps') ? 1311 : 1).padStart(7)}  0 09:10 ${p.tty.padEnd(8)} 00:00:00 ${p.cmd}\n`).join('');
+      return '    PID TTY          TIME CMD\n' + list.map(p => `${String(p.pid).padStart(7)} ${p.tty.padEnd(8)} 00:00:00 ${p.cmd.replace(/^-/, '').split(' ')[0].split('/').pop().replace(':', '')}\n`).join('');
+    },
+    who: sh => `${sh.m.user.name.padEnd(8)} pts/0        2026-11-03 09:12 (${PEER})\n`,
+    ip(sh, args) {
+      const a = args.filter(x => x[0] !== '-'), o = a[0], m = sh.m;
+      if (!o) return { out: '', err: help('ip'), code: 255 };
+      const is = w => w.startsWith(o), verb = a[1];
+      if (verb && !['show', 'list', 'sh', 's', 'ls'].includes(verb)) throw new ShellError('Simülasyon: ip burada yalnızca gösterir, ayar değiştirmez.');
+      const dev = a.slice(2).filter(x => x !== 'dev')[0];
+      const lo = i => '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n' + (i ? '    inet 127.0.0.1/8 scope host lo\n       valid_lft forever preferred_lft forever\n' : '');
+      const eth = i => '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000\n    link/ether 00:50:56:b9:1c:7e brd ff:ff:ff:ff:ff:ff\n' + (i ? `    inet ${m.ip}/24 brd ${m.ip.replace(/\d+$/, '255')} scope global eth0\n       valid_lft forever preferred_lft forever\n` : '');
+      if (is('address') || o === 'addr' || is('link')) {
+        const i = !is('link');
+        if (dev && dev !== 'lo' && dev !== 'eth0') throw new ShellError(`Device "${dev}" does not exist.`);
+        return (dev !== 'eth0' ? lo(i) : '') + (dev !== 'lo' ? eth(i) : '');
+      }
+      if (is('route')) { const n = m.ip.replace(/\d+$/, ''); return `default via ${n}1 dev eth0\n${n}0/24 dev eth0 proto kernel scope link src ${m.ip}\n`; }
+      throw new ShellError(`Object "${o}" is unknown, try "ip help".`);
+    },
+    ifconfig(sh, args) {
+      const m = sh.m, x = args[0];
+      if (x && x !== 'lo' && x !== 'eth0' && x !== '-a') throw new ShellError(`${x}: error fetching interface information: Device not found`);
+      return (x !== 'lo' ? `eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500\n        inet ${m.ip}  netmask 255.255.255.0  broadcast ${m.ip.replace(/\d+$/, '255')}\n        ether 00:50:56:b9:1c:7e  txqueuelen 1000  (Ethernet)\n` : '') + (x !== 'eth0' ? `${x ? '' : '\n'}lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536\n        inet 127.0.0.1  netmask 255.0.0.0\n        loop  txqueuelen 1000  (Local Loopback)\n` : '');
+    },
+    ss(sh, args) {
+      const { f } = opts('ss', args, 'latunp', SOCK_LONG), rows = socketRows(sh, f);
+      return `Netid State   Local Address:Port      Peer Address:Port${f.has('p') ? '  Process' : ''}\n` + rows.map(r => `${r.p}   ${r.state.padEnd(7)} ${`${r.a}:${port(f, r.port)}`.padEnd(23)} ${`${r.pa}:${port(f, r.pp)}`.padEnd(17)}${f.has('p') && r.see ? `  users:(("${r.name}",pid=${r.pid}))` : ''}`.trimEnd() + '\n').join('');
+    },
+    netstat(sh, args) {
+      const { f } = opts('netstat', args, 'latunp', SOCK_LONG), rows = socketRows(sh, f);
+      return `Active Internet connections (${f.has('a') ? 'servers and established' : f.has('l') ? 'only servers' : 'w/o servers'})\nProto Recv-Q Send-Q Local Address           Foreign Address         State${f.has('p') ? '       PID/Program name' : ''}\n` + rows.map(r => `${r.p}        0      0 ${`${r.a}:${port(f, r.port)}`.padEnd(23)} ${`${r.pa}:${port(f, r.pp)}`.padEnd(23)} ${(r.state === 'ESTAB' ? 'ESTABLISHED' : r.state === 'LISTEN' ? 'LISTEN' : '').padEnd(11)}${f.has('p') ? ` ${r.see ? `${r.pid}/${r.name}` : '-'}` : ''}`.trimEnd() + '\n').join('');
+    },
+    lsblk: sh => `NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS\nsda      8:0    0  ${sh.m.disk}  0 disk\n├─sda1   8:1    0  ${parseInt(sh.m.disk) - 1}G  0 part /\n└─sda2   8:2    0    1G  0 part [SWAP]\nsr0     11:0    1 1024M  0 rom\n`,
+    lsusb: () => 'Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub\nBus 002 Device 001: ID 1d6b:0001 Linux Foundation 1.1 root hub\nBus 002 Device 002: ID 0e0f:0003 VMware, Inc. Virtual Mouse\n',
+    lspci: () => '00:00.0 Host bridge: Intel Corporation 440BX/ZX/DX - 82443BX/ZX/DX Host bridge (rev 01)\n00:0f.0 VGA compatible controller: VMware SVGA II Adapter\n02:01.0 Ethernet controller: Intel Corporation 82545EM Gigabit Ethernet Controller (Copper) (rev 01)\n',
+    lsof(sh, args) {
+      const { f } = opts('lsof', args, 'inP');
+      if (f.has('i')) { const r = socketRows(sh, new Set(['a'])).filter(x => x.see); return r.length ? 'COMMAND    PID NODE NAME\n' + r.map(x => `${x.name.padEnd(8)} ${String(x.pid).padStart(5)}  ${x.p.toUpperCase()} ${x.a}:${port(f, x.port)}${x.state === 'LISTEN' ? ' (LISTEN)' : ''}\n`).join('') : { out: '', code: 1 }; }
+      return `COMMAND    PID USER     FD   TYPE NAME\nbash      1311 ${sh.m.user.name.padEnd(8)} cwd  DIR  ${sh.cwd}\nbash      1311 ${sh.m.user.name.padEnd(8)} txt  REG  /usr/bin/bash\nbash      1311 ${sh.m.user.name.padEnd(8)} 0u   CHR  /dev/pts/0\n`;
+    },
+    grep(sh, args, { stdin }) {
+      const { f, rest } = opts('grep', args, 'ivncE', { 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
+      if (!rest.length) throw new ShellError("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.");
+      let re; try { re = new RegExp(rest[0], f.has('i') ? 'i' : ''); } catch (e) { throw new ShellError('grep: Invalid regular expression'); }
+      const files = rest.slice(1); let hits = 0, out = '';
+      inputs(sh, 'grep', files, stdin).forEach((t, k) => {
+        const pre = files.length > 1 ? files[k] + ':' : '', m = lines(t).map((l, i) => [l, i + 1]).filter(([l]) => re.test(l) !== f.has('v'));
+        hits += m.length; out += f.has('c') ? `${pre}${m.length}\n` : m.map(([l, i]) => `${pre}${f.has('n') ? i + ':' : ''}${l}\n`).join('');
+      });
+      return { out, code: hits ? 0 : 1 };
+    },
+    head: headTail('head', (l, n) => l.slice(0, n)),
+    tail: headTail('tail', (l, n) => n ? l.slice(-n) : []),
+    sort(sh, args, { stdin }) {
+      const { f, rest } = opts('sort', args, 'r', { reverse: 'r' });
+      const l = inputs(sh, 'sort', rest, stdin).flatMap(lines).sort((a, b) => a.localeCompare(b));
+      return (f.has('r') ? l.reverse() : l).map(x => x + '\n').join('');
+    },
+    wc(sh, args, { stdin }) {
+      const { f, rest } = opts('wc', args, 'lwc', { lines: 'l', words: 'w', bytes: 'c' });
+      return inputs(sh, 'wc', rest, stdin).map((t, i) => {
+        const v = { l: (t.match(/\n/g) || []).length, w: (t.match(/\S+/g) || []).length, c: new TextEncoder().encode(t).length };
+        return Object.keys(v).filter(k => !f.size || f.has(k)).map(k => v[k]).join(' ') + (rest[i] ? ' ' + rest[i] : '') + '\n';
+      }).join('');
+    },
+    which(sh, args) { const v = args.filter(a => Object.hasOwn(commands, a) && !MAN[a].builtin); return { out: v.map(a => `/usr/${MAN[a].sec === 8 ? 's' : ''}bin/${a}\n`).join(''), code: v.length === args.length ? 0 : 1 }; },
+    curl: () => { throw new ShellError('curl: Simülasyonda ağ yok. "curl -h" ve "man curl" çalışır.'); },
+    sudo(sh, args, ctx) {
+      const u = sh.user, ok = u === 'root' || sh.m.user.sudo;
+      if (!args.length || args[0] === '-h' || args[0] === '--help') return help('sudo');
+      if (!ok) throw new ShellError(args[0] === '-l' ? `Sorry, user ${u} may not run sudo on ${sh.m.host}.` : `${u} is not in the sudoers file.`);
+      if (args[0] === '-l' || args[0] === '--list') return `User ${u} may run the following commands on ${sh.m.host}:\n    (ALL : ALL) NOPASSWD: ALL\n`;
+      if (args[0] === '-i' || args[0] === '--login' || args[0] === 'su') { sh.login('root', args[0] === 'su' && !args[1] ? sh.cwd : undefined); return; }
+      if (args[0] === '-s' || args[0] === 'bash') { sh.login('root', sh.cwd); return; }
+      if (args[0][0] === '-') throw new ShellError(`sudo: invalid option -- '${args[0].replace(/^-+/, '')}'`);
+      if (['cd', 'exit', 'export', 'history', 'help'].includes(args[0])) throw new ShellError(`sudo: ${args[0]}: command not found`);
+      sh.login('root', sh.cwd);
+      const depth = sh.sessions.length;
+      try { return sh.exec(args, ctx.stdin, ctx.tty, ctx.res); } finally { sh.sessions.splice(depth - 1, 1); }
+    },
+    su(sh, args) {
+      const u = args.filter(a => a !== '-')[0] || 'root';
+      if (u !== 'root' && u !== sh.m.user.name) throw new ShellError(`su: user ${u} does not exist or the user entry does not contain all the required fields`);
+      if (sh.user !== 'root') throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: su hedef kullanıcının parolasını ister. sudo -i ise kendi yetkinle çalışır.)');
+      sh.login(u, args.includes('-') ? undefined : sh.cwd);
+    },
+    exit(sh) {
+      if (sh.sessions.length === 1) return '(Simülasyon: ilk oturum açık kalır, terminal kapanmaz.)\n';
+      sh.sessions.pop(); return 'logout\n';
+    },
+    date() { const d = new Date(); return `${DAY[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${hms(d)} ${d.getFullYear()}\n`; },
+    clear(sh, a, { res }) { res.clear = true; },
+    history: sh => sh.history.map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`).join(''),
+    help: () => 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n'
+  };
+
+  root.LabShell = { Shell, MACHINES, commands, DEFAULT_PS1 };
+})(typeof window !== 'undefined' ? window : globalThis);

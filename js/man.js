@@ -1,0 +1,88 @@
+// Man sayfaları. opts: [seçenek, açıklama]. shortHelp: "-h" yardım demekse true.
+(function (root) {
+  const MAN = {
+    ls: { sec: 1, desc: 'list directory contents', syn: 'ls [OPTION]... [FILE]...',
+      long: 'List information about the FILEs (the current directory by default).\nSort entries alphabetically if no sorting option is given.',
+      opts: [['-a, --all', 'do not ignore entries starting with .'], ['-A, --almost-all', 'do not list implied . and ..'], ['-d, --directory', 'list directories themselves, not their contents'], ['-h, --human-readable', 'with -l, print sizes like 1K 234M 2G etc.'], ['-l', 'use a long listing format'], ['-r, --reverse', 'reverse order while sorting'], ['-R, --recursive', 'list subdirectories recursively'], ['-S', 'sort by file size, largest first'], ['-t', 'sort by time, newest first'], ['-1', 'list one file per line']] },
+    cd: { builtin: true, desc: 'change the shell working directory', syn: 'cd [dir]', long: 'Change the current directory to DIR. The default DIR is the value of HOME.\n"cd -" returns to the previous directory.', opts: [] },
+    pwd: { sec: 1, desc: 'print name of current/working directory', syn: 'pwd [OPTION]...', long: 'Print the full filename of the current working directory.', opts: [] },
+    cat: { sec: 1, desc: 'concatenate files and print on the standard output', syn: 'cat [OPTION]... [FILE]...', long: 'Concatenate FILE(s) to standard output.', opts: [['-n, --number', 'number all output lines']] },
+    echo: { sec: 1, desc: 'display a line of text', syn: 'echo [OPTION]... [STRING]...', long: 'Echo the STRING(s) to standard output.', opts: [['-n', 'do not output the trailing newline']] },
+    whoami: { sec: 1, desc: 'print effective user name', syn: 'whoami [OPTION]...', long: 'Print the user name associated with the current effective user ID.\nSame as id -un.', opts: [] },
+    id: { sec: 1, desc: 'print real and effective user and group IDs', syn: 'id [OPTION]... [USER]', long: 'Print user and group information for the current user.', opts: [['-g, --group', 'print only the effective group ID'], ['-G, --groups', 'print all group IDs'], ['-n, --name', 'print a name instead of a number, for -ugG'], ['-u, --user', 'print only the effective user ID']] },
+    groups: { sec: 1, desc: 'print the groups a user is in', syn: 'groups', long: 'Print group memberships for the current user.', opts: [] },
+    hostname: { sec: 1, desc: "show or set the system's host name", syn: 'hostname [OPTION]', long: 'With no option, print the name of the system.', opts: [['-I, --all-ip-addresses', 'all addresses for the host']] },
+    uname: { sec: 1, desc: 'print system information', syn: 'uname [OPTION]...', long: 'Print certain system information. With no OPTION, same as -s.',
+      opts: [['-a, --all', 'print all information'], ['-s, --kernel-name', 'print the kernel name'], ['-n, --nodename', 'print the network node hostname'], ['-r, --kernel-release', 'print the kernel release'], ['-v, --kernel-version', 'print the kernel version'], ['-m, --machine', 'print the machine hardware name'], ['-o, --operating-system', 'print the operating system']] },
+    man: { sec: 1, desc: 'an interface to the system reference manuals', syn: 'man [SECTION] PAGE\nman -k KEYWORD', long: 'Display the manual page named PAGE.\n\nSections:\n  1  Executable programs or shell commands\n  5  File formats and conventions, e.g. /etc/passwd\n  8  System administration commands (usually only for root)', opts: [['-k, --apropos', 'search the short descriptions; same as apropos']] },
+    apropos: { sec: 1, desc: 'search the manual page names and descriptions', syn: 'apropos KEYWORD...', long: 'Each manual page has a short description. apropos searches the descriptions for KEYWORD.', opts: [] },
+    env: { sec: 1, desc: 'run a program in a modified environment', syn: 'env [OPTION]... [COMMAND]', long: 'With no COMMAND, print the resulting environment.', opts: [] },
+    printenv: { sec: 1, desc: 'print all or part of environment', syn: 'printenv [VARIABLE]...', long: 'Print the values of the specified environment VARIABLE(s), or all of them.', opts: [] },
+    ps: { sec: 1, desc: 'report a snapshot of the current processes', syn: 'ps [options]', long: 'By default, ps selects processes of the current user on the current terminal.', opts: [['aux', 'see every process, BSD syntax'], ['-e', 'select all processes'], ['-f', 'do full-format listing'], ['-ef', 'see every process, standard syntax']] },
+    who: { sec: 1, desc: 'show who is logged on', syn: 'who', long: 'Print information about users who are currently logged in.', opts: [] },
+    ip: { sec: 8, shortHelp: true, desc: 'show / manipulate routing, network devices, interfaces and tunnels', syn: 'ip [OPTIONS] OBJECT { COMMAND }', long: 'OBJECT may be abbreviated: "ip a" is the same as "ip address".', opts: [['address', 'show addresses of the interfaces'], ['link', 'show network devices'], ['route', 'show the routing table']] },
+    ifconfig: { sec: 8, shortHelp: true, desc: 'configure a network interface', syn: 'ifconfig [interface]', long: 'Display the status of the active interfaces. Largely replaced by ip.', opts: [] },
+    ss: { sec: 8, shortHelp: true, desc: 'another utility to investigate sockets', syn: 'ss [options]', long: 'Dump socket statistics. By default only established connections are shown.', opts: [['-l, --listening', 'display only listening sockets'], ['-a, --all', 'display both listening and non-listening sockets'], ['-t, --tcp', 'display TCP sockets'], ['-u, --udp', 'display UDP sockets'], ['-n, --numeric', 'do not resolve service names'], ['-p, --processes', 'show process using socket']] },
+    netstat: { sec: 8, shortHelp: true, desc: 'print network connections and routing tables', syn: 'netstat [options]', long: 'Print information about the networking subsystem. Largely replaced by ss.', opts: [['-l, --listening', 'show only listening sockets'], ['-a, --all', 'show both listening and non-listening sockets'], ['-t, --tcp', 'TCP'], ['-u, --udp', 'UDP'], ['-n, --numeric', 'show numerical addresses'], ['-p, --program', 'show the program']] },
+    lsblk: { sec: 8, shortHelp: true, desc: 'list block devices', syn: 'lsblk [options]', long: 'List information about all available block devices.', opts: [] },
+    lsusb: { sec: 8, shortHelp: true, desc: 'list USB devices', syn: 'lsusb', long: 'Display information about USB buses and the devices connected to them.', opts: [] },
+    lspci: { sec: 8, desc: 'list all PCI devices', syn: 'lspci', long: 'Display information about PCI buses and the devices connected to them.', opts: [] },
+    lsof: { sec: 8, shortHelp: true, desc: 'list open files', syn: 'lsof [options]', long: 'List information about files opened by processes.', opts: [['-i', 'select network files']] },
+    grep: { sec: 1, desc: 'print lines that match patterns', syn: 'grep [OPTION]... PATTERN [FILE]...', long: 'Search for PATTERN in each FILE, or in standard input.', opts: [['-i, --ignore-case', 'ignore case distinctions'], ['-v, --invert-match', 'select non-matching lines'], ['-n, --line-number', 'print line number with output lines'], ['-c, --count', 'print only a count of matching lines']] },
+    head: { sec: 1, desc: 'output the first part of files', syn: 'head [OPTION]... [FILE]...', long: 'Print the first 10 lines of each FILE.', opts: [['-n NUM', 'print the first NUM lines']] },
+    tail: { sec: 1, desc: 'output the last part of files', syn: 'tail [OPTION]... [FILE]...', long: 'Print the last 10 lines of each FILE.', opts: [['-n NUM', 'print the last NUM lines']] },
+    sort: { sec: 1, desc: 'sort lines of text files', syn: 'sort [OPTION]... [FILE]...', long: 'Write sorted concatenation of all FILE(s) to standard output.', opts: [['-r, --reverse', 'reverse the result']] },
+    wc: { sec: 1, desc: 'print newline, word, and byte counts for each file', syn: 'wc [OPTION]... [FILE]...', long: 'Print counts for each FILE.', opts: [['-l, --lines', 'print the newline counts'], ['-w, --words', 'print the word counts'], ['-c, --bytes', 'print the byte counts']] },
+    which: { sec: 1, desc: 'locate a command', syn: 'which COMMAND...', long: 'Print the path of the executable that would run.', opts: [] },
+    curl: { sec: 1, shortHelp: true, desc: 'transfer a URL', syn: 'curl [options...] <url>', long: 'Transfer data from or to a server.', opts: [['-d, --data <data>', 'HTTP POST data'], ['-i, --include', 'include response headers in output'], ['-o, --output <file>', 'write to file instead of stdout'], ['-s, --silent', 'silent mode'], ['-v, --verbose', 'make the operation more talkative']] },
+    sudo: { sec: 8, shortHelp: true, desc: 'execute a command as another user', syn: 'sudo [-i | -l] [command]', long: 'Execute a command as the superuser, if the security policy allows it.', opts: [['-i, --login', 'run login shell as the target user'], ['-l, --list', "list user's privileges"]] },
+    su: { sec: 1, desc: 'run a command with substitute user and group ID', syn: 'su [-] [user]', long: 'Switch to another user, root by default.', opts: [] },
+    date: { sec: 1, desc: 'print or set the system date and time', syn: 'date', long: 'Display the current time.', opts: [] },
+    clear: { sec: 1, desc: 'clear the terminal screen', syn: 'clear', long: 'Clear your screen if this is possible.', opts: [] },
+    history: { builtin: true, desc: 'display the history list', syn: 'history', long: 'Display the command history with line numbers.', opts: [] },
+    export: { builtin: true, desc: 'set export attribute for shell variables', syn: 'export [name[=value] ...]', long: 'Mark each NAME for automatic export to the environment.', opts: [] },
+    exit: { builtin: true, desc: 'exit the shell', syn: 'exit', long: 'Exit the current shell.', opts: [] },
+    help: { builtin: true, desc: 'display information about builtin commands', syn: 'help', long: 'List the commands this simulation knows.', opts: [] }
+  };
+  // Yalnızca apropos aramalarında görünen, komutu simüle edilmeyen sayfalar.
+  const EXTRA = [
+    ['passwd', 1, 'change user password'], ['passwd', 5, 'the password file'],
+    ['chage', 1, 'change user password expiry information'], ['shadow', 5, 'shadowed password file'],
+    ['chpasswd', 8, 'update passwords in batch mode'], ['sudoers', 5, 'default sudo security policy plugin'],
+    ['visudo', 8, 'edit the sudoers file'], ['useradd', 8, 'create a new user or update default new user information'],
+    ['usermod', 8, 'modify a user account'], ['mkdir', 1, 'make directories'], ['rmdir', 1, 'remove empty directories'],
+    ['cp', 1, 'copy files and directories'], ['mv', 1, 'move (rename) files'], ['rm', 1, 'remove files or directories'],
+    ['find', 1, 'search for files in a directory hierarchy'], ['chmod', 1, 'change file mode bits'],
+    ['chown', 1, 'change file owner and group'], ['systemctl', 1, 'control the systemd system and service manager'],
+    ['df', 1, 'report file system space usage'], ['mount', 8, 'mount a filesystem'], ['kill', 1, 'send a signal to a process'],
+    ['ssh', 1, 'OpenSSH remote login client'], ['crontab', 1, 'maintain crontab files for individual users'], ['crontab', 5, 'tables for driving cron']
+  ];
+  const PAGES = {
+    'passwd.5': 'PASSWD(5)                  File Formats                  PASSWD(5)\n\nNAME\n       passwd - the password file\n\nDESCRIPTION\n       /etc/passwd contains one line for each user account, with seven\n       fields delimited by colons (":"). These fields are:\n\n       •   login name\n       •   optional encrypted password ("x" means it is in /etc/shadow)\n       •   numerical user ID\n       •   numerical group ID\n       •   user name or comment field\n       •   user home directory\n       •   optional user command interpreter\n\nSEE ALSO\n       passwd(1), shadow(5)'
+  };
+  const indent = (s, n) => s.split('\n').map(l => l && ' '.repeat(n) + l).join('\n');
+  function page(name, sec) {
+    if (PAGES[name + '.' + sec]) return { sec, text: PAGES[name + '.' + sec] };
+    const m = MAN[name];
+    if (m && !m.builtin && (!sec || sec === m.sec)) {
+      const tag = `${name.toUpperCase()}(${m.sec})`;
+      let t = `${tag}                  User Commands                  ${tag}\n\nNAME\n       ${name} - ${m.desc}\n\nSYNOPSIS\n${indent(m.syn, 7)}\n\nDESCRIPTION\n${indent(m.long, 7)}`;
+      if (m.opts.length) t += '\n\nOPTIONS\n' + m.opts.map(o => `       ${o[0]}\n              ${o[1]}`).join('\n\n');
+      return { sec: m.sec, text: t };
+    }
+    const e = EXTRA.find(x => x[0] === name && (!sec || x[1] === sec));
+    if (e) return { sec: e[1], text: `${name.toUpperCase()}(${e[1]})\n\nNAME\n       ${name} - ${e[2]}\n\n(Simülasyon: bu sayfanın yalnızca özeti var.)` };
+    return null;
+  }
+  function help(name) {
+    const m = MAN[name];
+    return `Usage: ${m.syn.split('\n').join('\n   or: ')}\n${m.long}\n` + (m.opts.length ? '\n' + m.opts.map(o => `  ${o[0].padEnd(27)} ${o[1]}`).join('\n') + '\n' : '');
+  }
+  function apropos(words) {
+    const all = Object.entries(MAN).filter(([, m]) => !m.builtin).map(([n, m]) => [n, m.sec, m.desc]).concat(EXTRA);
+    return all.filter(([n, , d]) => words.some(w => (n + ' ' + d).toLowerCase().includes(w.toLowerCase())))
+      .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1])
+      .map(([n, s, d]) => `${`${n} (${s})`.padEnd(20)} - ${d}`).join('\n');
+  }
+  root.LabMan = { MAN, EXTRA, page, help, apropos };
+})(typeof window !== 'undefined' ? window : globalThis);
