@@ -3,6 +3,7 @@ LAB.addChapter({
   lessons: [
     {
       id: 'linux-structure', title: 'Linux\'un Yapısı', kind: 'theory',
+      end: LAB.fig('yapi-son', 1520, 550, { labels: [['Dizinler', 'Hepsi / altında', 330], ['Katmanlar', 'Hardware, Kernel, Shell, Utilities', 760], ['ls / komutu', 'Shell, ls, kernel, disk', 1180]] }),
       steps: [
         { id: 'str-kernel',
           alt: { question: "İki program aynı anda çalışıyor. İşlemci süresini aralarında kim paylaştırır?", options: [
@@ -84,6 +85,7 @@ LAB.addChapter({
     },
     {
       id: 'linux-distributions', title: 'Linux Dağıtımları', kind: 'theory',
+      end: LAB.fig('dagitimlar-son', 1520, 390, { labels: [['Debian', 'Kararlı sunucu', 216], ['Ubuntu', 'Masaüstü, sunucu', 482], ['Linux kernel', 'Hepsinde ortak', 760], ['Kali', 'Güvenlik testi', 1048], ['Parrot', 'Güvenlik testi', 1315]] }),
       steps: [
         { id: 'dis-what',
           alt: { question: "Kali ile Fedora'nın kesin olarak ortak olan parçası hangisi?", options: [

@@ -45,6 +45,14 @@
   // Üstünde biçimi yazan paket kolisi, merkezi 0,0
   const parcelBox = t => `<rect x="-33" y="-20" width="66" height="40" rx="2" fill="#b0966f" stroke="#24242a" stroke-width="3"/><rect x="-31.5" y="-18.5" width="63" height="8" fill="#c9b189"/><rect x="-6" y="-18.5" width="12" height="8" fill="${YEL}"/><g transform="translate(0 13) scale(.86)"><text text-anchor="middle" fill="#24242a" font-weight="700">${t}</text></g>`;
 
+  // Yol üzerinde zamanlı darbeler: moves [[baş, son, nereden, nereye], ...], konumlar yolun yüzdesi
+  const pulses = (k, path, c, sw, len, moves) => {
+    const at = (p, o, e) => `stroke-dashoffset:${-p};opacity:${o};animation-timing-function:${e}`, f = [[0, at(0, 0, 'step-end')]];
+    moves.forEach(([a, b, p, q]) => f.push([a, at(p, 1, 'ease-in-out')], [b, at(q, 1, 'step-end')], [b + .01, at(q, 0, 'step-end')]));
+    return k.loop([...f, [CYCLE, at(0, 0, 'linear')]], '', 'path', `d="${path}" pathLength="100" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len} 200"`);
+  };
+  const label = (x, y, size, c, t, more = '') => `<g transform="translate(${x} ${y}) scale(${size / 25})"><text fill="${c}" ${more}>${t}</text></g>`;
+
   root.LAB.scenes = {
     katmanlar: scene('katmanlar', 1520, 376, k => {
       const { rect, lit, run } = k;
@@ -399,6 +407,85 @@
       const bar = '1021,365.5 1065,371.5 1065,377 1021,371';
       const meter = `<polygon points="${bar}" fill="#33454b"/><g clip-path="${k.clip(poly(bar))}">` + k.loop([[0, 'transform:translateX(0)'], [3.3, 'transform:translateX(0);animation-timing-function:step-end'], [3.31, 'transform:translateX(-45px)'], [5.4, 'transform:translateX(0)'], [CYCLE, 'transform:translateX(0)']], `<rect x="1021" y="362" width="45" height="18" fill="#a5dbe4"/>`) + '</g>';
       return claw + small + old + big + gear + leds + meter + arms;
+    }),
+
+    // Ders sonu, Linux'un Yapısı: "ls /" yazılır; istek araçlara, kernel'a ve diske iner, dizinler sırayla okunur, çıktı ekrana döner.
+    'yapi-son': scene('yapi-son', 1520, 550, k => {
+      const { rect, poly } = k, lit = (s, d, t) => k.lit(d, s, { n: EVER, t, o: .95 }), INK = '#1b1c1f', E = 'ease-in-out', END = 9.4;
+      const fill = (x, y, w, h, c, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${more}/>`;
+      const type = (x, y, size, t, from, c = '#f0ecdf') => [...t].map((ch, n) => ch === ' ' ? '' : k.show([[from + n * .14, END]], label(x + n * size * .6, y, size, c, ch))).join('');
+
+      // Araçlar: komut çalışınca sırayla kalkar
+      const TOOLS = ['715,67 720,72 719,77 724,77 727,73 725,67 731,70 733,77 727,85 727,125 734,133 733,140 729,144 726,136 720,136 718,146 712,141 711,133 717,126 717,85 712,78 712,71',
+        '753,66 759,66 760,74 758,78 758,107 763,112 761,117 763,143 759,147 752,147 748,143 750,117 748,112 753,107 753,78 752,74',
+        '790,66 795,66 800,80 799,92 804,101 803,107 808,125 806,143 800,147 797,143 800,125 794,105 792,98 789,106 784,125 787,143 783,147 778,143 777,125 781,105 781,100 786,94 785,80'];
+      const tools = fill(703, 62, 112, 47, '#232227') + fill(699.5, 108, 120.5, 5.5, '#d3cdbe', `stroke="${INK}" stroke-width="1.6"`) + fill(703, 114.5, 114, 35, '#b9b4a4') + fill(703, 114.5, 114, 4, '#97937f') +
+        TOOLS.map((p, i) => { const a = 2.1 + i * .22, y = v => `transform:translateY(${v}px);animation-timing-function:${E}`; return k.loop([[0, y(0)], [a, y(0)], [a + .35, y(-8)], [a + .7, y(0)], [a + 1.05, y(-5)], [a + 1.4, y(0)], [CYCLE, y(0)]], k.cut(poly(p))); }).join('');
+
+      // Ekran
+      const cursor = (x, y, spans) => k.show(spans, fill(x, y, 10, 17, YEL));
+      const screen = label(720, 211, 19, YEL, '$') + type(742.8, 211, 19, 'ls /', .7) + cursor(742.8, 196, [[0, .3], [.5, .7], [END, 9.7]]) + type(720, 235, 19, 'etc var', 7.9, ICE) + lit(rect(782, 256, 9, 3.5), 0, 2);
+
+      // Kernel: dişliler arkadan görünür, bu yüzden biçimiyle kesilir
+      const [CX, CY] = [759.8, 340.8];
+      const teeth = [...Array(24)].flatMap((_, n) => [[-5.6, 44.5], [-3, 51.6], [3, 51.6], [5.6, 44.5]].map(([d, r]) => { const a = (n * 15 + d) * Math.PI / 180; return `${(CX + r * Math.sin(a)).toFixed(1)},${(CY - r * Math.cos(a)).toFixed(1)}`; })).join(' ');
+      const back = `<g clip-path="${k.clip(k.disc(CX, CY, 53))}">` + fill(700, 286, 120, 87, '#232227') + fill(700, 373, 120, 8, '#8d897d') + fill(700, 380.5, 120, 14, '#aaa598') + '<ellipse cx="760" cy="385.500" rx="46" ry="7.500" fill="#827f74"/></g>';
+      const kernel = back + k.move('s-turn', 0, 28, [CX, CY], k.cut(poly(teeth)), { a: '-360deg' }, EVER) + k.move('s-turn', 0, 20, [CX, CY], k.cut(k.disc(CX, CY, 37)), { a: '360deg' }, EVER) +
+        k.lit(0, k.disc(CX, CY, 10), { n: EVER, t: 2.5, c: ICE, o: .7 });
+
+      // Donanım: disk döner, işlemci çalışır
+      const wedge = a => [0, 12, 24, 36].map(d => { const r = (a + d) * Math.PI / 180; return `${(27 * Math.cos(r)).toFixed(1)},${(27 * Math.sin(r)).toFixed(1)}`; }).join(' ');
+      const disk = '<g transform="translate(817.500 453.500) scale(1 .49)" opacity=".5">' + k.move('s-turn', 0, 2.5, [0, 0], `<polygon points="0,0 ${wedge(0)}" fill="#fff"/><polygon points="0,0 ${wedge(180)}" fill="#fff"/>`, { a: '360deg' }, EVER) + '</g>' +
+        k.cut('<ellipse cx="817.500" cy="453.500" rx="9.500" ry="5"/>') + k.cut(poly('829,458.500 832,460 824,470 818,475 809,473 807,469 812,466'));
+      const hw = disk + k.lit(0, poly('704,461 718,461 716.500,469.500 702,469.500'), { n: EVER, t: 1.6, c: ICE, o: .8 }) + lit(k.disc(736.5, 490, 2.2), 0, 1.2) + ['M725 464H731L738 459', 'M725 474L731 479V484L737 489', 'M694 470H687L680 477', 'M697 460L692 455'].map((p, i) => k.run(i * .4, p, { n: EVER, t: 2, sw: 1.8, len: 30 })).join('');
+
+      // Kablo raf tahtalarının arkasından geçer. Çalışan katın rafı yanar.
+      const CABLE = 'M820 126C850 126 862 122 871 132C877 139 879 145 879 155V445C879 462 872 468 862 468';
+      const shelves = [[700, 100, 200, 50], [860, 169, 40, 95], [860, 286, 40, 100], [850, 410, 50, 66]].map(a => rect(...a, 0, 0)).join('');
+      const cable = `<g clip-path="${k.clip(shelves)}">` + pulses(k, CABLE, YEL, 3.6, 6, [[1.5, 2.1, 38, 2], [3.2, 3.9, 2, 66], [4.2, 4.6, 66, 93]]) + pulses(k, CABLE, ICE, 3.6, 6, [[7.2, 7.8, 93, 38]]) + '</g>';
+      const on = (spans, x, y, w, h) => k.show(spans, fill(x, y, w, h, YEL, 'opacity=".75"'));
+      const glow = on([[.6, 1.5], [7.8, END]], 630, 274.5, 260, 8.5) + on([[2.1, 3.2]], 630, 152.5, 260, 8) + on([[3.9, 4.6]], 630, 399, 260, 8.5) + on([[4.6, 7.2]], 628, 507, 265, 11);
+
+      // Çekmeceler: disk okunurken sırayla öne çıkar
+      const drawers = ['/bin', '/dev', '/etc', '/home', '/tmp', '/var'].map((t, i) => {
+        const x = i % 2 ? 332 : 206, y = [253, 339.5, 426][i >> 1], cx = x + 59, cy = y + 39.5, a = 4.6 + i * .42;
+        const s = v => `transform:translate(${cx}px,${cy}px) scale(${v}) translate(${-cx}px,${-cy}px);animation-timing-function:${E}`;
+        const o = v => `opacity:${v};animation-timing-function:${E}`;
+        const face = k.cut(rect(x, y, 118, 79, 0, 1)) + fill(cx - 37, y + 9, 74, 29, '#f1ead6', `rx="2" stroke="${INK}" stroke-width="2.4"`) + label(cx, y + 30.5, 21, '#24242a', t, 'text-anchor="middle" font-weight="700"');
+        return k.loop([[0, o(0)], [a, o(0)], [a + .3, o(.45)], [a + .7, o(.45)], [a + 1.05, o(0)], [CYCLE, o(0)]], fill(x + 2, y + 5, 122, 85, '#000', 'rx="3"')) +
+          k.loop([[0, s(1)], [a, s(1)], [a + .3, s(1.075)], [a + .7, s(1.075)], [a + 1.05, s(1)], [CYCLE, s(1)]], face);
+      }).join('');
+
+      // Liste: shell, ls, kernel ve disk işini bitirdikçe işaretlenir
+      const ticks = [[1140, 320, 1.5], [1136.5, 349.5, 3.2], [1133, 379, 4.3], [1129.5, 408.5, 7.2]].map(([x, y, t]) => k.show([[t, END]], `<path d="M${x - 7} ${y}L${x - 1} ${y + 7}L${x + 11} ${y - 11}" stroke="#2f7488" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)).join('');
+      return tools + kernel + hw + cable + glow + screen + drawers + ticks;
+    }),
+
+    // Ders sonu, Linux Dağıtımları: dört distro'da da uname yazılır. İstekler aynı kernel'a gider, hepsine aynı cevap döner.
+    'dagitimlar-son': scene('dagitimlar-son', 1520, 390, k => {
+      const { rect, disc } = k, END = 9.3;
+      const lit = (shape, d, t, c = YEL, o = .95) => k.lit(d, shape, { n: EVER, t, c, o });
+      const type = (x, y, size, t, from, c = '#f0ecdf') => [...t].map((ch, n) => k.show([[from + n * .13, END]], label(x + n * size * .6, y, size, c, ch))).join('');
+      const block = (x, y, size, spans) => k.show(spans, `<rect x="${x}" y="${y - size * .78}" width="${size * .52}" height="${size * .92}" fill="${YEL}"/>`);
+      const term = (x, y, size, gap, from, prompt) => {
+        const s = prompt ? x + size * 1.2 : x;
+        return (prompt ? label(x, y, size, YEL, '$') : '') + block(s, y, size, [[0, .4], [.7, from], [END, 9.7]]) + type(s, y, size, 'uname', from) + k.show([[4.3, END]], label(x, y + gap, size, ICE, 'Linux'));
+      };
+      const screens = term(181, 161, 22, 24, 1, false) + term(426, 143, 27, 34, 1.1, true) + term(986, 130, 18.5, 20, 1.2, false) + '<g transform="matrix(1 .044 -.08 1 1270 116)">' + term(12, 38, 27, 33, 1.3, true) + '</g>';
+
+      const CABLES = ['M216 297C216 318 205 326 195 335C180 350 184 368 215 368H705C733 368 737 345 737 325C737 305 738 298 742 288', 'M482 292C482 310 474 322 470 329C464 340 475 346 492 346H675C698 346 701 330 701 315C701 300 705 288 711 279',
+        'M1048 300C1048 312 1054 322 1056 330C1058 342 1040 346 1020 346H845C821 346 819 330 819 312C818 298 812 288 807 279', 'M1301 307C1290 322 1302 331 1312 342C1326 356 1312 368 1285 368H815C786 368 782 345 782 325C782 305 778 295 775 287'];
+      // İlk tur komutun isteği ve cevabı; sonra makineler çalıştıkça trafik sırayla sürer
+      const cables = CABLES.map((p, i) => { const len = i % 3 ? 11 : 6, far = 100 - len, s = 5.6 + i * .5; return pulses(k, p, YEL, 4.4, len, [[2, 3, 0, far], [s, s + .9, 0, far]]) + pulses(k, p, ICE, 4.4, len, [[3.4, 4.3, far, 0], [s + 1.1, s + 2, far, 0]]); }).join('');
+      const X = 759.4, Y = 166.4;
+      const kernel = core(k, 0, X, Y, 84, 61, 14) + k.loop([[0, 'opacity:0'], [2.9, 'opacity:0'], [3.2, 'opacity:.9'], [3.9, 'opacity:0'], [CYCLE, 'opacity:0']], `<circle cx="${X}" cy="${Y}" r="64" fill="none" stroke="${ICE}" stroke-width="5"/>`);
+
+      const parts = k.move('s-nudge', 0, 5, [549.5, 234], k.cut(disc(549.5, 234, 9.5)) + '<path d="M549.500 233V227" stroke="#1b1c1f" stroke-width="2.200"/>', { a: '110deg' }, EVER) +
+        lit(disc(429, 261.3, 3.2), 0, 2) + lit(rect(518.5, 258, 15, 6.5), .5, 2.5, ICE) + lit(rect(543, 258, 14, 6.5), 1.2, 2.5) + [0, 1, 2, 3, 4].map(i => lit(rect(403, 220.8 + i * 6.1, 67, 2), i * .25, 2.5, '#8dbcc4', .8)).join('') +
+        ['M981 188C973 196 974 210 974 228', 'M992 188C981 198 984 212 985 228', 'M1005 188C995 198 996 212 996 228', 'M1020 188C1010 198 1012 212 1012 228'].map((p, i) => k.run(i * .5, p, { n: EVER, t: 2, len: 26, sw: 2 })).join('') +
+        lit(disc(1042.5, 165.8, 3), .4, 2) + [979.5, 989, 998].map((x, i) => lit(rect(x + .5, 164.5, 5.5, 2.6), i * .5, 2.5, ICE)).join('') +
+        [9, 16, 23].map((q, i) => lit(`<path d="M${1255.5 + q * .7} ${74 - q * .7}A${q} ${q} 0 0 1 ${1255.5 + q * .7} ${74 + q * .7}M${1255.5 - q * .7} ${74 - q * .7}A${q} ${q} 0 0 0 ${1255.5 - q * .7} ${74 + q * .7}" stroke="${ICE}" stroke-width="2.4" stroke-linecap="round"/>`, i * .35, 2.5, 'none', .85)).join('') + lit(disc(1338, 114.7, 1.8), 0, 2.5, ICE);
+      return cables + kernel + parts + screens;
     }),
 
     '01-introduction': scene('01-introduction', 1520, 515, k => {

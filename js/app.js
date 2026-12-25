@@ -237,7 +237,7 @@
 
   function renderEnd(wrap) {
     const rv = reviewIds();
-    if (view.lesson || !rv.length) { const f = el('div'); f.innerHTML = LAB.fig('son', 1520, 515, { gears: [[777, 265, 99]] }); wrap.append(f); }
+    if (view.lesson || !rv.length) { const f = el('div'); f.innerHTML = view.lesson && view.lesson.end || LAB.fig('son', 1520, 515, { gears: [[777, 265, 99]] }); wrap.append(f); }
     if (view.review) {
       wrap.append(el('h1', '', rv.length ? 'Tur bitti' : 'Bugünlük tekrar bitti'), el('p', '', rv.length ? `Bugün için ${rv.length} adım daha var.` : upcoming() ? upcoming() + '.' : 'Planlanmış tekrar kalmadı.'));
     } else {
