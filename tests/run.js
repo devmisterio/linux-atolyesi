@@ -31,6 +31,16 @@ t('env PS1 göstermez', () => assert(!sh('env').out.includes('PS1')));
 t('banner dosyaları var', () => LAB.chapters.flatMap(c => [c, ...c.lessons.flatMap(l => l.steps)]).forEach(c => c.banner && assert(fs.existsSync(path.join(dir, c.banner)), c.banner)));
 t('anlatım görselleri var', () => LAB.chapters.flatMap(c => c.lessons.flatMap(l => l.steps)).forEach(s => [...(s.teach || '').matchAll(/src="([^"]+)"/g)].forEach(m => assert(fs.existsSync(path.join(dir, m[1])), m[1]))));
 
+t('sahne görselleri ve sınıfları var', () => {
+  const css = fs.readFileSync(path.join(dir, 'css/style.css'), 'utf8');
+  Object.entries(LAB.scenes).forEach(([k, svg]) => {
+    [...svg.matchAll(/href="([^"]+)"/g)].forEach(m => assert(fs.existsSync(path.join(dir, m[1])), m[1]));
+    [...svg.matchAll(/class="(s-[a-z]+)"/g)].forEach(m => assert(css.includes('.' + m[1] + ' {'), m[1]));
+    [...svg.matchAll(/url\(#([^)]+)\)/g)].forEach(m => assert(svg.includes(`id="${m[1]}"`), m[1]));
+    assert(!/undefined|NaN/.test(svg), k);
+  });
+});
+
 /* İçerik */
 const ids = new Set(), start = st => { const s = new Shell(st.machine); (st.setup || []).forEach(l => s.run(l)); return s; };
 const lessons = LAB.chapters.flatMap(c => c.lessons);

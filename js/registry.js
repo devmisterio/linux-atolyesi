@@ -15,7 +15,7 @@
       const g = gears.map(([x, y, r]) => `<i class="gear" style="left:${pc(x - r, w)};top:${pc(y - r, h)};width:${pc(2 * r, w)};background:url(${src}) ${pc(x - r, w - 2 * r)} ${pc(y - r, h - 2 * r)} / ${pc(w, 2 * r)} auto"></i>`).join('');
       const b = blinks.map(([x, y, bw, bh]) => `<i class="blink" style="left:${pc(x, w)};top:${pc(y, h)};width:${pc(bw, w)};height:${pc(bh, h)}"></i>`).join('');
       const l = labels.map(([t, d], i) => `<li style="--i:${i}"><b>${t}</b>${d}</li>`).join('');
-      return `<figure class="fig${flow ? ' flow' : ''}"><span class="pic"><img src="${src}" alt="" width="${w}" height="${h}">${g}${b}</span>${l && `<ol>${l}</ol>`}</figure>`;
+      return `<figure class="fig${flow ? ' flow' : ''}"><span class="pic"><img src="${src}" alt="" width="${w}" height="${h}">${LAB.scenes[name] || g + b}</span>${l && `<ol>${l}</ol>`}</figure>`;
     },
     // Kontrol bağlamı: r = Shell.run sonucu
     context(shell, r) {

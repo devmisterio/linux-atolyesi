@@ -22,13 +22,14 @@ Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cev
 - İlerleme tarayıcının localStorage alanında tutulur.
 
 ## Görünüm
-Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
+Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler` ve `kokler` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
 
 ## Dosyalar
 | Dosya | Görevi |
 |---|---|
 | `js/shell.js` | Simüle Linux: dosya sistemi, komutlar, man sayfaları |
 | `js/registry.js` | Bölüm kaydı ve görev kontrol yardımcıları |
+| `js/scenes.js` | Parça parça canlanan görseller |
 | `js/review.js` | Tekrar planı: aralıklar ve sıra |
 | `js/app.js` | Arayüz ve ilerleme |
 | `content/*.js` | Her bölüm için bir içerik dosyası |
@@ -56,6 +57,7 @@ Terminal adımı:
 Quiz adımı: `{ id, teach, question, options: [{ t: 'Şık', ok: true, why: 'Açıklama' }] }`
 
 - **Anlatım görseli:** `teach` içine `LAB.fig('ad', genişlik, yükseklik, { flow, labels, gears, blinks })` eklenir, `images/ad.jpg` dosyasını kullanır. Yazılar görselin içinde değil, `labels` ile verilir. Seçenekler `js/registry.js` içinde açıklanır.
+- **Canlanan görsel:** `js/scenes.js` içine görselin adıyla bir sahne eklenirse `LAB.fig` ve banner onu kendiliğinden kullanır. Yer değiştiren parçaların altı için `images/<ad>-zemin.jpg` gerekir. Parçalar bir kez oynar, `EVER` verilenler sürekli çalışır, `loop` ve `show` ile yazılanlar ortak 10 saniyelik döngüyü paylaşır. Tıklamaya tepki vermez.
 - **Alternatif soru:** adıma `alt: { question, options }` eklenir. Terminal adımının alternatifi başka bir görev de olabilir: `alt: { task, hint, solution, why, check }`. Tekrarda önce bu gelir, sonraki tekrarlarda asıl soruyla dönüşümlü sorulur. Tekrarda anlatım kapalı gelir.
 - **Çıktı okuma:** quiz adımına veya alternatife `output: '...'` eklenir, sorunun üstünde komut çıktısı olarak görünür.
 - **Eşleştirme:** `{ id, question, pairs: [['sol', 'sağ']], why }`

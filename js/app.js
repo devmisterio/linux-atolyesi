@@ -107,7 +107,11 @@
     const st = step;
 
     const pic = view.lesson && (st.banner || (view.idx === 0 && view.lesson.id === view.lesson.chapter.lessons[0].id && view.lesson.chapter.banner));
-    if (pic) { const i = el('img', 'banner' + (view.lesson.kind === 'interactive' ? ' strip' : '')); i.src = pic; i.alt = ''; wrap.append(i); }
+    if (pic) {
+      const cls = 'banner' + (view.lesson.kind === 'interactive' ? ' strip' : ''), sc = LAB.scenes[pic.replace(/^.*\/|\.jpg$/g, '')];
+      const i = el('img', sc ? '' : cls); i.src = pic; i.alt = '';
+      if (sc) { const f = el('div', cls); f.innerHTML = sc; f.prepend(i); wrap.append(f); } else wrap.append(i);
+    }
     const top = el('div', 'top');
     const head = el('div'), ch = st.lesson.chapter;
     head.append(el('p', 'tag', `${no(ch)} / ${ch.title}`), el('h1', '', view.title)); top.append(head);
