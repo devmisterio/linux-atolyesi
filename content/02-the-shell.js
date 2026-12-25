@@ -17,7 +17,7 @@
               { t: 'ayse adlı makinede, web01 kullanıcısıyla, /etc dizininde', why: 'Sıra tersine döndü: @ işaretinden önce kullanıcı, sonra makine gelir.' },
               { t: 'web01 makinesinde, /etc dizininde, normal kullanıcı', ok: true, why: 'Kullanıcı ayse, makine web01, dizin /etc. Sondaki $ root olmadığını söyler.' },
               { t: 'web01 makinesinde, /etc dizininde, root yetkisiyle', why: 'root olsaydı sonda $ yerine # olurdu.' }] },
-          { id: 'pro-cd',
+          { id: 'pro-cd', banner: 'images/cd.jpg',
             alt: { task: '/var/log dizinine geç. Prompt\'taki dizin değişmeli.', hint: 'cd ve ardından tam yol.', solution: 'cd /var/log',
             why: 'Prompt artık /var/log gösteriyor. Yol / ile başladığı için nerede olduğundan bağımsız çalışır.',
             check: c => c.shell.cwd === '/var/log',

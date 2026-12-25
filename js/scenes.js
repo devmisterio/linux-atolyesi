@@ -752,6 +752,55 @@
       return screen + folder + names + lock + marks + idle;
     }),
 
+    // cd /etc: konum işareti evden (~) çıkar, ampulleri yakarak ayar panosuna (/etc) gider; prompt'taki dizin de değişir
+    cd: scene('cd', 1520, 330, k => {
+      const { rect, disc } = k, INK = '#e4e1d4', DARK = '#24242a', SIZE = 22, CH = 13.2, X = 176, ROWS = [120, 158];
+      const ENTER = 2.6, HOP = .3, THERE = ENTER + 6 * HOP, END = 9.3, E = 'ease-in-out';
+      const lit = (shape, d, t, c = YEL, o = .95) => k.lit(d, shape, { n: EVER, t, c, o });
+      const shift = (y, body) => `<g transform="translate(0 ${y})">${body}</g>`;
+      const at = (row, col, t, c = INK) => label(X + col * CH, ROWS[row], SIZE, c, t, t.length > 1 ? `textLength="${t.length * 15}"` : '');
+
+      // Ekran: komut yazılır, işaret yerine varınca yeni prompt gelir
+      const cmd = [...'cd /etc'], key = i => 1.4 + i * .13;
+      const block = (row, col, spans) => k.show(spans, `<rect x="${X + col * CH}" y="${ROWS[row] - 17}" width="11" height="21" fill="${YEL}"/>`);
+      const mark = (row, col, t, spans) => k.show(spans, at(row, col, t, YEL) + `<rect x="${X + col * CH}" y="${ROWS[row] + 6}" width="${t.length * CH - 1}" height="3.5" fill="${YEL}"/>`);
+      const screen = at(0, 0, 'ogrenci@atolye:~$') + cmd.map((c, i) => k.show([[key(i), END]], at(0, 18 + i, c)) + block(0, 19 + i, [[key(i), i < cmd.length - 1 ? key(i + 1) : ENTER]])).join('') + block(0, 18, [[0, .5], [.9, 1.4], [END, CYCLE]]) +
+        k.show([[THERE, END]], at(1, 0, 'ogrenci@atolye:/etc$')) + block(1, 21, [0, 1, 2, 3, 4].map(i => [THERE + i, Math.min(END, THERE + i + .55)])) +
+        mark(0, 15, '~', [[0, ENTER], [END, CYCLE]]) + mark(1, 15, '/etc', [[THERE, END]]);
+
+      // İsim levhaları: bulunulan yerin çerçevesi yanar
+      const HOME = [[0, ENTER], [END, CYCLE]], ETC = [[THERE, END]];
+      const plate = (x, y, w, h, t, size, dy, spans) => label(x + w / 2, y + h / 2 + dy, size, DARK, t, 'text-anchor="middle" font-weight="700"') + k.show(spans, `<g fill="none" stroke="#e0b93c" stroke-width="5">${rect(x, y, w, h, 0, 6)}</g>`);
+      const plates = plate(714, 128.5, 151.5, 36.5, '~', 38, 13, HOME) + plate(1197, 102.5, 182.5, 36.5, '/etc', 29, 9, ETC);
+
+      // Ev: çıkınca pencereler söner
+      const panes = [811.5, 846].flatMap(x => [196.5, 229.5].map(y => rect(x, y, 28, 25.5))).join('');
+      const house = k.loop([[0, 'opacity:0'], [ENTER, 'opacity:0'], [ENTER + .3, 'opacity:.8'], [END, 'opacity:.8'], [END + .4, 'opacity:0'], [CYCLE, 'opacity:0']], panes, 'g', 'fill="#3a3a3f"');
+
+      // Yol: işaret her ampule basınca ampul yanar
+      const LAMPS = [953.4, 997.8, 1042.2, 1086.8, 1131], land = i => ENTER + (i + 1) * HOP;
+      const lamps = LAMPS.map((x, i) => k.loop([[0, 'opacity:0'], [land(i), 'opacity:0'], [land(i) + .08, 'opacity:1'], [END, 'opacity:1'], [END + .3, 'opacity:0'], [CYCLE, 'opacity:0']], `<circle cx="${x}" cy="237.7" r="19" fill="${YEL}" opacity=".28"/><circle cx="${x}" cy="237.7" r="11.6" fill="${YEL}"/><circle cx="${x - 3}" cy="234" r="3.4" fill="#fffbe0"/>`)).join('');
+
+      // Konum işareti: ucu verilen noktaya değer, noktalar arasında zıplar
+      const STOPS = [[789.5, 122], ...LAMPS.map(x => [x, 223]), [1288, 62]];
+      const pos = (x, y, e = E, o = 1) => `transform:translate(${x}px,${y}px);opacity:${o};animation-timing-function:${e}`;
+      const bob = (a, b, [x, y]) => { const f = []; for (let t = a, i = 0; t < b - .3; t += .6, i++) f.push([t, pos(x, y - (i % 2 ? 6 : 0))]); return f; };
+      const jumps = STOPS.slice(1).flatMap(([x, y], i) => { const [px, py] = STOPS[i], t = ENTER + i * HOP; return [[t, pos(px, py, 'cubic-bezier(.2,.6,.5,1)')], [t + HOP / 2, pos((px + x) / 2, Math.min(py, y) - (i && i < 5 ? 24 : 10), 'cubic-bezier(.5,0,.8,.4)')]]; });
+      const pin = k.loop([...bob(0, ENTER, STOPS[0]), ...jumps, ...bob(THERE, END - .2, STOPS[6]), [END - .1, pos(...STOPS[6])], [END + .15, pos(...STOPS[6], 'step-end', 0)], [END + .3, pos(...STOPS[0], E, 0)], [CYCLE, pos(...STOPS[0])]],
+        `<path d="M0 0C-4 -11 -14 -17 -14 -29A14 14 0 0 1 14 -29C14 -17 4 -11 0 0Z" style="fill:${YEL}" stroke="${DARK}" stroke-width="3" stroke-linejoin="round"/><circle cy="-29" r="5" fill="${DARK}"/>`);
+
+      // Pano: işaret gelince sürgüler kayar, düğmeler döner. Sürgülerin altı aynı yolun boş kısmından kopyalanır.
+      const GO = THERE + .2, STAY = END - .2, y = v => `transform:translateY(${v}px);animation-timing-function:${E}`;
+      const during = (vals, f) => vals.map((v, i) => [GO + i * (STAY - GO) / (vals.length - 1), f(v)]);
+      const under = shift(28, k.cut(rect(1196, 170, 34.5, 23, 0, 0))) + shift(33, k.cut(rect(1233, 199, 34.5, 23.5, 0, 0))) + shift(-33, k.cut(rect(1270, 235, 35, 23, 0, 0)));
+      const fader = (x, top, vals) => k.loop([[0, y(0)], ...during([0, ...vals, 0], y), [CYCLE, y(0)]], k.cut(rect(x, top, 30.4, 17, 0, 3)));
+      const knob = (cy, vals) => { const r = v => `transform:translate(1350px,${cy}px) rotate(${v}deg) translate(-1350px,${-cy}px);animation-timing-function:${E}`; return k.loop([[0, r(0)], ...during([0, ...vals, 0], r), [CYCLE, r(0)]], k.cut(disc(1350, cy, 23.4))); };
+      const panel = under + fader(1196.8, 199, [48, -20, 26]) + fader(1234, 233.7, [-52, 14, -30]) + fader(1271, 203.7, [40, -26, 10]) + knob(187.7, [90, -60, 40]) + knob(256.5, [-80, 60, -30]);
+
+      const idle = [318.7, 347.7, 376.9].map((x, i) => lit(disc(x, 266.7, 6.6), i * .4, 1.25, i === 2 ? '#e9fbff' : '#fff6c4', .9)).join('');
+      return screen + house + panel + plates + lamps + pin + idle;
+    }),
+
     '01-introduction': scene('01-introduction', 1520, 515, k => {
       const { rect, lit, run } = k;
       const tool = (cls, d, t, o, points, more, n) => k.floor(k.poly(points), 7.6) + k.move(cls, d, t, o, k.cut(k.poly(points)), more, n);
