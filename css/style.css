@@ -68,7 +68,7 @@ h1 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.25; color: var
 .dot.on::before { background: var(--yellow); height: 9px; }
 .badge { display: inline-block; margin: 0 0 8px; color: var(--warn); font: 14px var(--mono); }
 .banner { display: block; width: 100%; aspect-ratio: 2.95; object-fit: cover; margin-bottom: 16px; clip-path: var(--cut); }
-.banner.strip { aspect-ratio: 5.2; }
+.banner.strip { aspect-ratio: 5.2; } .banner.strip:has(.scene) { aspect-ratio: 4.606; }
 @media (max-height: 680px) { .banner.strip { display: none; } }
 
 .teach p, .teach ul { margin: 0 0 10px; }

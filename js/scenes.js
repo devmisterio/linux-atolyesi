@@ -704,6 +704,54 @@
       return cables + kernel + parts + screens;
     }),
 
+    // Prompt'un dört parçası dört nesnede: kullanıcı kimlikte, hostname sunucuda, dizin klasörde, yetki kilitte.
+    // cd dizini, sudo -i kullanıcıyı, dizini ve yetkiyi değiştirir; exit başa döndürür.
+    '02-the-shell': scene('02-the-shell', 1520, 330, k => {
+      const { rect, disc } = k, INK = '#e4e1d4', DARK = '#24242a', SIZE = 22, CH = 13.2, X = 576, ROWS = [112, 147, 182];
+      const CD = 3.8, ROOT = 6, EXIT = 9.2, END = 9.3, USER = [[0, ROOT], [EXIT, CYCLE]], SUDO = [[ROOT, EXIT]];
+      const lit = (shape, d, t, c = YEL, o = .95) => k.lit(d, shape, { n: EVER, t, c, o });
+      const inside = (shape, body) => `<g clip-path="${k.clip(shape)}">${body}</g>`;
+      const at = (row, col, t, c = INK) => label(X + col * CH, ROWS[row], SIZE, c, t, t.length > 1 ? `textLength="${t.length * 15}"` : '');
+
+      // Ekran
+      const type = (row, col, t, from, step) => [...t].map((ch, i) => k.show([[from + i * step, END]], at(row, col + i, ch))).join('');
+      const block = (row, col, spans) => k.show(spans, `<rect x="${X + col * CH}" y="${ROWS[row] - 17}" width="11" height="21" fill="${YEL}"/>`);
+      const screen = at(0, 0, 'ogrenci@atolye:~$') + type(0, 18, 'cd /etc', 2.8, .1) + block(0, 18, [[0, .4], [.9, 1.4], [1.9, 2.4], [EXIT + .1, CYCLE]]) +
+        k.show([[CD, END]], at(1, 0, 'ogrenci@atolye:/etc$')) + type(1, 21, 'sudo -i', 5, .1) + block(1, 21, [[CD, 4.3], [4.7, 5]]) +
+        k.show([[ROOT, END]], at(2, 0, 'root@atolye:~#')) + type(2, 15, 'exit', 8.5, .12) + block(2, 15, [[ROOT, 6.5], [7, 7.5], [8, 8.5]]);
+
+      // Nesnelerin üstündeki yazılar o anki prompt ile aynıdır
+      const name = (x, y, size, t, spans) => k.show(spans, label(x, y, size, DARK, t, 'text-anchor="middle" font-weight="700"'));
+      const names = name(185.5, 259.5, 22, 'ogrenci', USER) + name(185.5, 260, 25, 'root', SUDO) + label(398, 170.500, 27, DARK, 'atolye', 'text-anchor="middle" font-weight="700"') +
+        name(1135, 237, 36, '~', [[0, CD], [ROOT, CYCLE]]) + name(1135, 236, 32, '/etc', [[CD, ROOT]]) +
+        k.show(SUDO, `<g fill="${YEL}" opacity=".8"><ellipse cx="185" cy="158.500" rx="19.500" ry="22"/><polygon points="149,220 150,208 156,198 168,190 185,187.500 202,190 214,198 221,208 222.500,220"/></g>`);
+
+      // Kilit: root olunca açılır. Sol ayak yerinde kalır, sağ ayak yuvasından çıkar.
+      const up = 'transform:translateY(-22px)', down = 'transform:translateY(0)';
+      const lock = k.show(SUDO, '<g fill="#28272c"><rect x="1294" y="92" width="110" height="60"/><rect x="1317.500" y="150" width="86.500" height="28.500"/></g><rect x="1378" y="178.500" width="25.500" height="13" fill="#a5c5cb"/><ellipse cx="1391" cy="185.500" rx="10" ry="4" fill="#1b1c1f"/>' +
+          k.loop([[0, down], [ROOT, down], [ROOT + .25, up], [EXIT - .25, up], [EXIT, down], [CYCLE, down]], k.cut('<path d="M1296 190V147A52.500 52.500 0 0 1 1401.500 147V190H1380V178H1317.500V190Z"/>'))) +
+        '<rect x="1331" y="220" width="35" height="59" fill="#90b5bd"/>' + name(1348.5, 267, 54, '$', USER) + name(1348.5, 267, 54, '#', SUDO);
+
+      // Klasör: dizin değişince içindeki sayfa yükselir
+      const y = v => `transform:translateY(${v}px);animation-timing-function:ease-in-out`, hop = t => [[t, y(0)], [t + .3, y(-15)], [t + .9, y(-15)], [t + 1.3, y(0)]];
+      const folder = k.loop([[0, y(0)], ...hop(1.4), ...hop(CD), ...hop(6.7), [CYCLE, y(0)]], '<rect x="1046.500" y="142.500" width="175" height="40" fill="#e9e6da" stroke="#1b1c1f" stroke-width="3"/>') +
+        k.cut(k.poly('1030.500,200 1030,174 1034,167.500 1040,164.500 1116,164.500 1121,161 1127,153 1134,150.500 1230,150.500 1238,157 1239,164 1236,200'));
+
+      // Anlatılan parça ekranda ve nesnesinde birlikte yanar
+      const RINGS = [rect(131.5, 236, 107.5, 32, 0, 5), rect(337, 139.500, 120.500, 44, 0, 5), rect(1066, 198.500, 137.500, 53.500, 0, 6), disc(1348.5, 249, 36)];
+      const marks = [[.2, .8, 0, 0, 'ogrenci', 0], [.8, 1.4, 0, 8, 'atolye', 1], [1.4, 2, 0, 15, '~', 2], [2, 2.6, 0, 16, '$', 3], [CD, 4.8, 1, 15, '/etc', 2], [6.1, 6.7, 2, 0, 'root', 0], [6.7, 7.3, 2, 12, '~', 2], [7.3, 8.1, 2, 13, '#', 3]]
+        .map(([a, b, row, col, t, o]) => k.show([[a, b]], at(row, col, t, YEL) + `<rect x="${X + col * CH}" y="${ROWS[row] + 6}" width="${t.length * CH - 1}" height="3.500" fill="${YEL}"/><g fill="none" stroke="${o === 2 ? '#fff' : '#e0b93c'}" stroke-width="5">${RINGS[o]}</g>`)).join('');
+
+      // Hiç durmayanlar: ışıklar, havalandırma, kimlikteki ve kilitteki parıltı
+      const vents = [211.5, 225.5].flatMap(v => [rect(327.5, v - 3.2, 29.5, 6.4, 0, 3), rect(368, v - 3.2, 29.5, 6.4, 0, 3)]).concat([247, 262.5, 277.7].flatMap(v => [rect(327.5, v - 3.2, 63, 6.4, 0, 3), rect(403, v - 3.2, 63, 6.4, 0, 3)])).join('');
+      const sweep = (shape, x, y0, w, dx, d) => inside(shape, k.loop([[0, 'transform:translateX(0)'], [1.6, `transform:translateX(${dx}px)`], [5, `transform:translateX(${dx}px)`]], `<polygon points="${x + 26},${y0} ${x + 46},${y0} ${x + 20},${y0 + w} ${x},${y0 + w}" fill="#fff" opacity=".3"/>`, 'g', '', { p: 5, d }));
+      const idle = [[419, YEL], [439.5, ICE], [460, YEL]].map(([x, c], i) => lit(disc(x, 216, 5), i * .5, 1.25 + i % 2 * 1.25, c, 1)).join('') +
+        inside(vents, k.loop([[0, 'transform:translateX(0)'], [2.5, 'transform:translateX(210px)']], `<rect x="270" y="205" width="50" height="80" fill="${ICE}" opacity=".6"/>`, 'g', '', { p: 2.5 })) +
+        [731, 760, 789.3].map((x, i) => lit(disc(x, 264.7, 7), i * .4, 1.25, i === 2 ? '#e9fbff' : '#fff6c4', .9)).join('') +
+        sweep(rect(119, 94, 133, 186, 0, 7), 60, 90, 195, 215, 0) + sweep(rect(1282, 200, 133, 98, 0, 8), 1215, 195, 110, 220, 2.5);
+      return screen + folder + names + lock + marks + idle;
+    }),
+
     '01-introduction': scene('01-introduction', 1520, 515, k => {
       const { rect, lit, run } = k;
       const tool = (cls, d, t, o, points, more, n) => k.floor(k.poly(points), 7.6) + k.move(cls, d, t, o, k.cut(k.poly(points)), more, n);
