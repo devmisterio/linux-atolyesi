@@ -144,6 +144,29 @@ t('PS1 atama ipuçları hataya göre değişir', () => {
   ["PS1=\"\\t \\$ \"", "export PS1='\\A '", "PS1='\\D{%H:%M} '"].forEach(l => { const s = start(st); assert(st.check(LAB.context(s, s.run(l))), l); });
   const s = sh("PS1='\\u:\\w\\$ '").s; assert.equal(s.prompt(), 'ogrenci:~$ '); s.run("PS1='[\\h] \\w\\$ '"); assert.equal(s.prompt(), '[atolye] ~$ ');
 });
+t('bash yeni shell açar, PS1 dosyadan kurulur', () => {
+  const x = sh("PS1='deneme> '", 'X=1', 'export Y=2', 'cd /etc', 'bash'); assert.equal(x.s.prompt(), 'ogrenci@atolye:/etc$ ');
+  assert.equal(x.s.run('echo "[$X][$Y]"').out, '[][2]\n'); assert.equal(x.s.run('exit').out, 'exit\n'); assert.equal(x.s.prompt(), 'deneme> ');
+  assert.equal(sh("export PS1='X> '", 'bash').s.prompt(), 'ogrenci@atolye:~$ ');
+  assert.equal(sh("echo \"PS1='kalici> '\" >> ~/.bashrc", 'bash').s.prompt(), 'kalici> ');
+  assert.equal(sh('sudo -s', 'bash').s.user, 'root'); assert.equal(sh('which bash').out, '/usr/bin/bash\n');
+  assert.match(sh('bash', 'ps aux').out, /ogrenci .* bash\n/);
+});
+t('source dosyayı bu shell içinde çalıştırır', () => {
+  ['source', '.'].forEach(c => assert.equal(sh("echo \"PS1='yeni> '\" >> ~/.bashrc", c + ' ~/.bashrc').s.prompt(), 'yeni> '));
+  assert.match(sh('source').err, /filename argument required/); assert.equal(sh('source yok').err, 'bash: yok: No such file or directory\n');
+  assert.match(sh('source rapor.txt').err, /^rapor\.txt: line 1: Haftalik: command not found\n/); assert.match(sh('sudo source ~/.bashrc').err, /sudo: source: command not found/);
+  assert.doesNotMatch(sh('source ~/.bashrc', 'history').out, /HISTSIZE/);
+  assert.match(sh('echo bash >> ~/.bashrc', 'bash').err, /kendini yeniden/);
+});
+t('history sayı alır, bilmediği seçeneği yok saymaz', () => {
+  assert.equal(sh('pwd', 'history 2').out, '    5  pwd\n    6  history 2\n'); assert.match(sh('history -w').err, /yalnızca -c/); assert.match(sh('history x').err, /numeric argument required/);
+  assert.deepEqual(sh('pwd').s.past().slice(-2), ['ssh svc-web@10.10.20.7', 'pwd']); assert.equal(sh('echo $HISTFILE').out, '/home/ogrenci/.bash_history\n'); assert.match(sh('!4').err, /Ctrl\+R/);
+});
+t('geçmiş ipuçları hataya göre değişir', () => {
+  const st = step('pro-history'), w = l => { const s = start(st), c = LAB.context(s, s.run(l)); assert(!st.check(c), l); return st.wrong(c) || ''; };
+  [['ls', /gizli/], ['ls -a', /buldun/], ['sudo history', /yerleşik/], ['.bash_history', /komut değil/], ['~/.bash_history', /komut değil/], ['cat bash_history', /nokta ile/], ['histroy', /tam adı/], ['History', /tam adı/], ['history -c', /temizledi/], ['cat ~/.bashrc', /ayar dosyası/], ['less ~/.bash_history', /cat ile oku/], ['grep mysql ~/.bash_history', /tamamına bak/], ['history 1', /tamamına bak/]].forEach(([l, re]) => assert.match(w(l), re, l)); assert(!w('pwd'));
+});
 t('sudo hatası ve exit gerçeği gibi', () => {
   const r = sh('sudo i'); assert.match(r.err, /^sudo: i: command not found/); assert.equal(r.code, 1);
   [['sudo -i', 'logout\n'], ['sudo su -', 'logout\n'], ['sudo -s', 'exit\n'], ['sudo su', 'exit\n'], ['sudo bash', 'exit\n']].forEach(([l, out]) => { const x = sh(l, 'exit'); assert.equal(x.out, out, l); assert.equal(x.s.user, 'ogrenci', l); });

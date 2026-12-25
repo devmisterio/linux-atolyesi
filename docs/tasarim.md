@@ -28,7 +28,7 @@ Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cev
 - İlerleme tarayıcının localStorage alanında tutulur.
 
 ## Görünüm
-Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler`, `dizinler-2`, `terminal`, `kabuklar`, `neden-shell`, `tmux`, `shell-son`, `02-the-shell`, `cd`, `relative`, `root`, `exit`, `bare`, `variable`, `ps1`, `kokler`, `distrolar`, `aile` ve `destek` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
+Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler`, `dizinler-2`, `terminal`, `kabuklar`, `neden-shell`, `tmux`, `shell-son`, `02-the-shell`, `cd`, `relative`, `root`, `exit`, `bare`, `variable`, `ps1`, `bashrc`, `history`, `prompt-son`, `kokler`, `distrolar`, `aile` ve `destek` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
 
 ## Dosyalar
 | Dosya | Görevi |
@@ -65,6 +65,7 @@ Quiz adımı: `{ id, teach, question, options: [{ t: 'Şık', ok: true, why: 'A�
 
 - **Anlatım görseli:** `teach` içine `LAB.fig('ad', genişlik, yükseklik, { flow, labels, gears, blinks })` eklenir, `images/ad.jpg` dosyasını kullanır. Yazılar görselin içinde değil, `labels` ile verilir. Seçenekler `js/registry.js` içinde açıklanır.
 - **Canlanan görsel:** `js/scenes.js` içine görselin adıyla bir sahne eklenirse `LAB.fig` ve banner onu kendiliğinden kullanır. Yer değiştiren parçaların altı için `images/<ad>-zemin.jpg` gerekir. Parçalar bir kez oynar, `EVER` verilenler sürekli çalışır, `loop` ve `show` ile yazılanlar ortak 10 saniyelik döngüyü paylaşır. Tıklamaya tepki vermez.
+- **Kompozisyon:** art arda gelen sayfaların görselleri aynı düzeni tekrarlamaz. Renk, çizgi ve malzeme ortaktır; mekân, ana nesne, bakış ve yerleşim değişir. Terminal ekranı yalnızca konu gerektiriyorsa çizilir.
 - **Simge:** Büyük görsel gerekmeyen yerde `LAB.icon('sunucu')` gibi küçük bir simge yeter. Simgeler `js/scenes.js` sonundadır.
 - **Alternatif soru:** adıma `alt: { question, options }` eklenir. Terminal adımının alternatifi başka bir görev de olabilir: `alt: { task, hint, solution, why, check }`. Tekrarda önce bu gelir, sonraki tekrarlarda asıl soruyla dönüşümlü sorulur. Tekrarda anlatım kapalı gelir.
 - **Çıktı okuma:** quiz adımına veya alternatife `output: '...'` eklenir, sorunun üstünde komut çıktısı olarak görünür.

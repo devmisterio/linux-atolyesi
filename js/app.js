@@ -360,15 +360,35 @@
       const r = sh.run(line);
       if (r.clear) log.replaceChildren();
       r.chunks.forEach(([k, t]) => print(t, k === 'err' ? 'err' : ''));
-      hist = sh.history.length; prompt(); down();
+      hist = sh.past().length; prompt(); down();
       if (r.pager) openPager(r.pager);
       onCommand(r); down();
     };
+    // Ctrl+R: yazdıkça geçmişte geriye doğru arar. Enter çalıştırır, Ctrl+C vazgeçer, diğer tuşlar satırı düzenlemeye bırakır.
+    let seek = null;
+    const look = from => {
+      const past = sh.past(); let i = Math.min(from, past.length - 1);
+      while (i >= 0 && !past[i].includes(seek.q)) i--;
+      seek.fail = !!seek.q && i < 0; if (seek.q && i >= 0) { seek.at = i; input.value = past[i]; }
+      ps.textContent = `(${seek.fail ? 'failed ' : ''}reverse-i-search)'${seek.q}': `;
+    };
+    const endSeek = () => { seek = null; prompt(); };
+    const seeking = e => {
+      const k = e.key;
+      if (e.ctrlKey && k === 'r') { e.preventDefault(); if (seek.q) look(seek.at - 1); }
+      else if (e.ctrlKey && (k === 'c' || k === 'g')) { e.preventDefault(); input.value = seek.was; endSeek(); }
+      else if (k === 'Backspace') { e.preventDefault(); seek.q = seek.q.slice(0, -1); look(Infinity); }
+      else if (k.length === 1 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); seek.q += k; look(seek.at); }
+      else if (!['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Dead'].includes(k)) { if (k !== 'Enter') e.preventDefault(); endSeek(); }
+    };
+    input.onblur = () => { if (seek) endSeek(); };
     input.onkeydown = e => {
+      if (seek) return seeking(e);
+      if (e.ctrlKey && e.key === 'r') { e.preventDefault(); seek = { q: '', at: Infinity, was: input.value }; look(Infinity); return; }
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault(); if (hist === sh.history.length) draft = input.value;
-        hist = Math.max(0, Math.min(sh.history.length, hist + (e.key === 'ArrowUp' ? -1 : 1)));
-        input.value = hist === sh.history.length ? draft : sh.history[hist];
+        e.preventDefault(); const past = sh.past(); if (hist === past.length) draft = input.value;
+        hist = Math.max(0, Math.min(past.length, hist + (e.key === 'ArrowUp' ? -1 : 1)));
+        input.value = hist === past.length ? draft : past[hist];
       } else if (e.key === 'Tab' && !e.shiftKey && input.value.trim()) {
         e.preventDefault(); const c = sh.complete(input.value);
         if (c.list.length) { echo(input.value); print(c.list.join('  ')); prompt(); down(); }
@@ -414,7 +434,7 @@
       body.textContent = text; pager.replaceChildren(body, foot); pager.hidden = false; scroll.inert = true; setTimeout(() => body.focus());
     }
     return {
-      reset(s) { sh = s; hist = 0; draft = ''; above = null; input.value = ''; log.replaceChildren(); pager.hidden = true; pager.replaceChildren(); scroll.inert = false; print(`${s.m.host} (simülasyon). Komut listesi için: help`, 'dim'); prompt(); },
+      reset(s) { sh = s; seek = null; hist = s.past().length; draft = ''; above = null; input.value = ''; log.replaceChildren(); pager.hidden = true; pager.replaceChildren(); scroll.inert = false; print(`${s.m.host} (simülasyon). Komut listesi için: help`, 'dim'); prompt(); },
       focus() { if (pager.hidden) input.focus({ preventScroll: true }); }
     };
   })();

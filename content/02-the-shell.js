@@ -28,11 +28,25 @@
     if (c.used('date')) return 'date bilgiyi bir kez yazar. Her prompt\'ta görünmesi için PS1 değerini değiştir.';
     if (/^(echo +"?\$)?PS1"?$/.test(l)) return 'Bu yalnızca adı ya da değeri kullanır. Değiştirmek için adından sonra = koyup yeni değeri yaz.';
   };
+  // Geçmişi okurken yapılan hataya göre ipucu
+  const histHint = c => {
+    const l = c.line.trim();
+    if (/^sudo\s+history/.test(l)) return 'history ayrı bir program değil, bash\'in içinde yerleşik. sudo olmadan yaz.';
+    if (c.used('ls')) return c.shows('.bash_history') ? 'Dosyayı buldun: .bash_history. Şimdi içini oku.' : 'Dosya gizli olduğu için ls onu göstermez. Geçmişi gösteren komutu dene.';
+    if (/^(~\/|\.\/)?\.bash_history$/.test(l)) return 'Bu bir dosya, komut değil. İçini cat ile oku.';
+    if (/(^|[\s/])bash_history/.test(l)) return 'Dosyanın adı nokta ile başlıyor: .bash_history';
+    if (/^h[iı]s/i.test(l) && !/^history\b/.test(l)) return 'Komutun tam adı history, bütün harfleri küçük.';
+    if (c.arg('history', '-c')) return 'Bu, listeyi temizledi. Eski komutlar dosyada duruyor: cat ~/.bash_history';
+    if (/\.bashrc/.test(l)) return 'Bu, ayar dosyası. Komutlar .bash_history dosyasında.';
+    if (/\.bash_history/.test(l) && c.err.includes('Simülasyon')) return 'Dosya doğru ama bu komut simülasyonda yok. cat ile oku.';
+    if (/\.bash_history|^history/.test(l) && !c.err) return 'Aradığın satır bu çıktıda yok. Listenin tamamına bak.';
+  };
   LAB.addChapter({
     no: 2, title: 'Shell Kullanımı', banner: 'images/02-the-shell.jpg',
     lessons: [
       {
         id: 'prompt-description', title: 'Prompt\'u Okumak', kind: 'interactive',
+        end: LAB.fig('prompt-son', 1520, 520, { labels: [['Kullanıcı', 'Kim olduğun', 360], ['Hostname', 'Hangi makine', 660], ['Dizin', 'Nerede olduğun', 926], ['Yetki', '$ ya da #', 1180]] }),
         steps: [
           { id: 'pro-parts',
             alt: { question: '"root@yedek:~#" prompt\'unda ~ hangi dizini gösterir?', options: [
@@ -154,28 +168,28 @@
             why: 'Prompt\'ta saat olunca hangi komutu ne zaman çalıştırdığını sonradan görebilirsin. Güvenlik testinde not tutarken işe yarar.',
             check: c => /\\[tT@A]|\\D\{/.test(c.shell.vars.PS1 || ''),
             wrong: c => ps1Hint(c) || /PS1=/.test(c.line) && 'Prompt değişti ama içinde saat yok. Saat için \\t ekle.' },
-          { id: 'pro-persist',
+          { id: 'pro-persist', banner: 'images/bashrc.jpg',
             alt: { question: 'Prompt\'unu terminalde değiştirdin, pencereyi kapatıp açtın ve eski prompt geri geldi. Neden?', options: [
               { t: 'PS1 değerini yalnızca root değiştirebilir', why: 'Değiştirebilmiştin. Sorun, değerin kaydedilmemiş olması.' },
               { t: 'Değişiklik yalnızca o shell\'de geçerliydi', ok: true, why: 'Yeni shell PS1\'i dosyalardan yeniden kurar. Kalıcı olması için satır ~/.bashrc içinde olmalı.' },
               { t: 'Terminal her kapanışta ~/.bashrc dosyasını siler', why: 'Dosya yerinde durur. Yazdığın satır oraya hiç eklenmemişti.' }] },
-            teach: '<p>Az önceki değişiklik yalnızca açık olan shell\'de geçerli. Bash her etkileşimli açılışta home dizinindeki <code>~/.bashrc</code> dosyasını okur.</p>',
+            teach: '<p>Prompt\'ta yaptığın değişiklik yalnızca o shell\'de geçerli, kapatınca kaybolur. Yeni bir terminal açtığında bash, <code>~/.bashrc</code> dosyasındaki komutları sırayla çalıştırır ve prompt\'u oradan kurar.</p><p>Kendin gör: <code>PS1=\'deneme&gt; \'</code> yaz, sonra <code>bash</code> ile yeni bir shell aç. Eskisine <code>exit</code> ile dönersin.</p>',
             question: 'Prompt ayarının yeni terminallerde de geçerli olmasını istiyorsun. Ne yaparsın?',
             options: [
-              { t: 'PS1 satırını ~/.bashrc dosyasına eklerim', ok: true, why: 'Bash bu dosyayı her etkileşimli açılışta okur, ayarın da yeniden uygulanır.' },
+              { t: 'PS1 satırını ~/.bashrc dosyasına eklerim', ok: true, why: 'Yeni terminaller ayarı buradan alır. Açık olan shell\'e hemen uygulamak için source ~/.bashrc yaz. İncelediğin bir hesapta da bu dosyaya bak: buraya eklenen komut her açılışta çalışır.' },
               { t: 'PS1 satırını ~/.bash_history dosyasına eklerim', why: 'Bu dosya geçmiş komutların kaydıdır. Bash onu okur ama içindekileri çalıştırmaz.' },
-              { t: 'Komutu root olarak çalıştırırım', why: 'root yetkisi değişkeni kalıcı yapmaz. Hem de yalnızca root\'un shell\'ini etkiler.' }] },
-          { id: 'pro-history',
+              { t: 'PS1 değerini export PS1=... ile veririm', why: 'export değeri yalnızca bu shell\'in başlattığı programlara aktarır. Terminal kapanınca o da kaybolur.' }] },
+          { id: 'pro-history', banner: 'images/history.jpg',
             alt: { machine: 'depo', task: 'Başka bir sunucudasın. Bu hesabın eski komutlarında açıkta kalmış bir parola var mı?', hint: 'Aynı komut burada da çalışır. mysql satırına bak.', solution: 'history',
             why: 'mysql satırında -p\'den hemen sonra parola yazılı. Parolayı komut satırına yazma: geçmişe kaydolur, çalışırken ps çıktısında da görünebilir.',
             check: c => c.shows('mysql -u app'),
-            wrong: c => c.used('ls') && 'Dosya gizli olduğu için ls onu göstermez. Geçmişi gösteren komutu dene.' },
-            teach: '<p>Bash yazdığın komutları saklar. <code>history</code> hepsini numarayla listeler. Oturum kapanınca liste home dizinindeki <code>~/.bash_history</code> dosyasına yazılır.</p><p>İki işine yarar: kendi yaptıklarını raporlarsın, incelediğin bir hesapta da daha önce neler yapıldığını görürsün.</p>',
+            wrong: histHint },
+            teach: '<p>Bash yazdığın komutları aklında tutar, shell kapanınca <code>~/.bash_history</code> dosyasına ekler. <code>history</code> hepsini numarayla listeler. <kbd>↑</kbd> önceki komutu geri getirir, <kbd>Ctrl</kbd> + <kbd>R</kbd> geçmişte arama yapar.</p><p>Sızma testinde kendi yaptıklarını buradan raporlarsın. İncelediğin bir hesapta da daha önce neler yapıldığını görürsün.</p>',
             task: 'Bu hesapla daha önce hangi komutlar çalıştırılmış? Bağlanılan başka bir sunucu var mı?',
             hint: 'İngilizce "geçmiş". Dosyayı cat ile okumak da olur.', solution: 'history',
             why: 'ssh svc-web@10.10.20.7 satırı, bu ağda ikinci bir sunucu olduğunu söylüyor. Geçmiş silinebilir ya da kapatılabilir, bu yüzden tek kanıt sayılmaz.',
             check: c => c.shows('svc-web@10.10.20.7') && c.used('history', 'cat', 'grep', 'tail', 'head'),
-            wrong: c => c.used('ls') && 'Dosya gizli olduğu için ls onu göstermez. Geçmişi gösteren komutu dene.' },
+            wrong: histHint },
           { id: 'pra-danger', practice: true, question: 'Üç terminalin açık. Hangisinde dosya silmeden önce iki kez düşünürsün?',
             options: [
               { t: 'ogrenci@test:/tmp$', why: 'Normal kullanıcı, test makinesi ve geçici dizin: riski en düşük olan bu.' },

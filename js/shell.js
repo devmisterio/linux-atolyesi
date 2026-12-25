@@ -64,7 +64,7 @@
     add('/var/log/syslog', `Nov  3 09:10:22 ${m.host} kernel: Linux version ${m.kernel}\nNov  3 09:10:31 ${m.host} systemd[1]: Started OpenBSD Secure Shell server.\n`, { mode: 0o640, group: 'adm' });
     const H = '/home/' + u, own = { owner: u, group: u };
     add(H, null, own);
-    add(H + '/.bashrc', "# Etkileşimli bash oturumlarında okunur.\nPS1='\\u@\\h:\\w\\$ '\n", own);
+    add(H + '/.bashrc', "# Etkileşimli bash oturumlarında okunur.\nHISTSIZE=1000\nPS1='\\u@\\h:\\w\\$ '\n", own);
     add(H + '/.profile', '# Login shell tarafından okunur.\n', own);
     add(H + '/.bash_history', m.past.join('\n') + '\n', { ...own, mode: 0o600 });
     if (u === 'ogrenci') {
@@ -179,7 +179,7 @@
     login(user, cwd) {
       const { home, shell } = this.account(user);
       this.sessions.push({ user, login: !cwd, home, cwd: cwd || home, prev: null, exported: new Set(['SHELL', 'PWD', 'LOGNAME', 'HOME', 'LANG', 'TERM', 'USER', 'PATH']),
-        vars: { SHELL: shell, PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HOSTNAME: this.m.host } });
+        vars: { SHELL: shell, PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HISTSIZE: '1000', HISTFILE: home + '/.bash_history', HOSTNAME: this.m.host } });
     }
     // ssh: uzak makinenin durumu öne geçer, disconnect ile önceki makineye dönülür
     connect(id) {
@@ -187,6 +187,23 @@
       this.outer = { machineId, m, fs, history, sessions, outer, peer };
       this.machineId = id; this.m = MACHINES[id]; this.fs = buildFs(this.m); this.history = []; this.sessions = []; this.peer = m.ip;
       this.login(this.m.user.name);
+    }
+    // history, ↑ ve Ctrl+R aynı listeyi kullanır
+    past() {
+      let old = []; if (!this.s.cleared) try { old = lines(this.node(this.s.home + '/.bash_history').text); } catch (e) { /* dosya yoksa yalnızca bu oturum */ }
+      return old.concat(this.history);
+    }
+    // Dosyadaki satırları bu shell'de çalıştırır: bash açılışı ve source kullanır
+    source(path, text) {
+      if ((this.nested = (this.nested || 0) + 1) > 20) { this.nested = 0; throw new ShellError('Simülasyon: dosya kendini yeniden çağırıyor, okuma durduruldu.'); }
+      const history = this.history, r = { out: '', err: '', code: 0 };
+      try {
+        lines(text).forEach((l, i) => {
+          this.history = []; const x = this.run(l);
+          r.out += x.out; r.err += x.err.replace(/^bash: /, `${path}: line ${i + 1}: `); if (l.trim() && l.trim()[0] !== '#') r.code = x.code;
+        });
+      } finally { this.history = history; this.nested = Math.max(0, this.nested - 1); }
+      return r;
     }
     disconnect() { Object.assign(this, this.outer); }
     account(name) { return this.m.accounts.get(name); }
@@ -359,6 +376,7 @@
           let n; try { n = this.node(name); } catch (e) { fail(e.message, e.message.startsWith('No such') ? 127 : 126); }
           fail(n.dir ? 'Is a directory' : n.mode & 0o111 ? 'Simülasyon: dosya çalıştırma henüz desteklenmiyor.' : 'Permission denied', 126);
         }
+        if (!fn && /^!./.test(name)) throw new ShellError('Simülasyon: ! ile geçmişten komut çağırma henüz yok. ↑ veya Ctrl+R kullan.');
         if (!fn) {
           const known = EXTRA.some(e => e[0] === name && e[1] !== 5) || REAL.includes(name);
           throw Object.assign(new ShellError(`bash: ${name}: command not found` + (known ? '\n(Simülasyon: bu komut gerçek Linux\'ta var, burada henüz yok.)' : '')), { code: 127 });
@@ -395,7 +413,7 @@
   }
 
   /* ---------- Komutlar ---------- */
-  const REAL = ['touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'source', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
+  const REAL = ['touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
   const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
   const human = b => b < 1024 ? String(b) : b < 1048576 ? (b / 1024 < 10 ? (b / 1024).toFixed(1) : Math.ceil(b / 1024)) + 'K' : (b / 1048576 < 10 ? (b / 1048576).toFixed(1) : Math.ceil(b / 1048576)) + 'M';
   const perms = n => (n.dir ? 'd' : '-') + [6, 3, 0].map(s => 'rwx'.split('').map((c, i) => (n.mode >> s) & (4 >> i) ? c : '-').join('')).join('').replace(/.$/, c => n.mode & 0o1000 ? 't' : c);
@@ -404,7 +422,7 @@
   const inputs = (sh, name, files, stdin) => files.length ? files.map(f => f === '-' ? stdin || '' : sh.read(name, f)) : stdin !== null ? [stdin] : (() => { throw new ShellError(`${name}: bir dosya adı ver veya pipe (|) ile girdi gönder. (Simülasyon klavyeden girdi beklemez.)`); })();
   const procs = sh => {
     const l = [...sh.m.procs, proc(sh.m.user.name, 1311, 'pts/0', '-bash', '0.0', '0.5')];
-    if (sh.sessions.length > 1) l.push(proc('root', 1402, 'pts/0', '-bash', '0.0', '0.5'));
+    sh.sessions.slice(1).forEach((s, i) => l.push(proc(s.user, 1402 + i, 'pts/0', s.login ? '-bash' : 'bash', '0.0', '0.5')));
     return l;
   };
   const socketRows = (sh, f) => {
@@ -650,7 +668,7 @@
       if (cmd[0] === 'su' && user === 'root') { sh.login('root', cmd[1] ? undefined : sh.cwd); return; }
       if (cmd[0] === 'bash') { sh.login(user, sh.cwd); return; }
       if (['ssh', 'sudo'].includes(cmd[0])) throw new ShellError(`Simülasyon: ${cmd[0]} komutunu sudo olmadan çalıştır.`);
-      if (['cd', 'exit', 'logout', 'export', 'history', 'help'].includes(cmd[0])) throw new ShellError(`sudo: ${cmd[0]}: command not found`);
+      if (['cd', 'exit', 'logout', 'export', 'history', 'help', 'source', '.'].includes(cmd[0])) throw new ShellError(`sudo: ${cmd[0]}: command not found`);
       sh.login(user, mode === 'i' ? undefined : sh.cwd);
       const depth = sh.sessions.length;
       try {
@@ -666,6 +684,20 @@
       if (sh.user !== 'root') throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: su hedef kullanıcının parolasını ister. sudo -i ise kendi yetkinle çalışır.)');
       sh.login(u, args.includes('-') ? undefined : sh.cwd);
     },
+    // Yeni shell yalnızca export edilmiş değişkenleri devralır, gerisini ~/.bashrc kurar
+    bash(sh, args) {
+      if (args.length) throw new ShellError('Simülasyon: bash burada yalnızca yeni bir etkileşimli shell açar, tek başına yaz.');
+      const old = sh.s; sh.login(sh.user, sh.cwd);
+      old.exported.forEach(k => { if (k in old.vars) sh.vars[k] = old.vars[k]; sh.s.exported.add(k); });
+      sh.s.home = old.home;
+      const rc = sh.vars.HOME + '/.bashrc'; let text; try { text = sh.read('bash', rc); } catch (e) { return; }
+      return sh.source(rc, text);
+    },
+    source(sh, [file]) {
+      if (!file) throw Object.assign(new ShellError('bash: source: filename argument required\nsource: usage: source filename [arguments]'), { code: 2 });
+      return sh.source(file, sh.read('bash', file));
+    },
+    '.'(sh, args) { return commands.source(sh, args); },
     logout(sh) {
       if (!sh.s.login) throw new ShellError("bash: logout: not login shell: use `exit'");
       return commands.exit(sh);
@@ -680,8 +712,10 @@
     // Önceki oturumlar ~/.bash_history dosyasından, bu oturum bellekten gelir
     history(sh, args) {
       if (args[0] === '-c') { sh.history = []; sh.s.cleared = true; return; }
-      let old = []; if (!sh.s.cleared) try { old = lines(sh.node(sh.s.home + '/.bash_history').text); } catch (e) { /* dosya yoksa yalnızca bu oturum */ }
-      return old.concat(sh.history).map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`).join('');
+      if (args[0] && args[0][0] === '-') throw new ShellError('Simülasyon: history burada yalnızca -c seçeneğini ve satır sayısını tanıyor.');
+      if (args[0] && !/^\d+$/.test(args[0])) throw new ShellError(`bash: history: ${args[0]}: numeric argument required`);
+      const all = sh.past().map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`);
+      return all.slice(args[0] ? Math.max(0, all.length - args[0]) : 0).join('');
     },
     help: () => 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  ?  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n'
   };

@@ -692,6 +692,41 @@
       return screen + gear + wires + panes + attached + server;
     }),
 
+    // Ders sonu, Prompt'u Okumak: yapraklı istasyon panosu prompt'un dört parçasını gösterir, her komut yalnızca ilgili bölmeleri çevirir
+    'prompt-son': scene('prompt-son', 1520, 520, k => {
+      const { rect, disc } = k, INK = '#efe9d8', MID = 153, FLIP = .26, CARD = '#343638';
+      const mid = (x, y, t, size, c) => label(x, y + size * .33, size, c, t, 'text-anchor="middle" font-weight="700"');
+      const squash = v => `transform:translateY(${MID}px) scaleY(${v}) translateY(${-MID}px)`;
+
+      // seq: [[saniye, yazı], ...]. Üst yarı eskiyi örten yaprakla kapanır, alt yarı yeni yazıyla açılır.
+      const panel = (x1, x2, size, seq, changes) => {
+        const x = (x1 + x2) / 2, w = x2 - x1 - 24, half = (top, t) => `<g clip-path="${k.clip(rect(x1 + 12, top ? 72 : MID + 1.5, w, top ? MID - 73.5 : 81, 0, 0))}"><rect x="${x1 + 12}" y="72" width="${w}" height="164" fill="${CARD}"/>${mid(x, MID, t, size, INK)}</g>`;
+        const next = i => i + 1 < seq.length ? seq[i + 1][0] : CYCLE;
+        return seq.map(([t, s], i) => k.show([[t, next(i)]], half(true, s)) + k.show([[i ? t + FLIP : 0, i + 1 < seq.length ? next(i) + FLIP : CYCLE]], half(false, s))).join('') +
+          seq.slice(1).map(([t, s], i) => { const h = t + FLIP / 2, e = t + FLIP;
+            return k.show([[t, h]], k.loop([[0, squash(1)], [t, squash(1)], [h, squash(0)], [CYCLE, squash(0)]], half(true, seq[i][1]))) + k.show([[h, e]], k.loop([[0, squash(0)], [h, squash(0)], [e, squash(1)], [CYCLE, squash(1)]], half(false, s))); }).join('') +
+          k.show(changes, `<rect x="${x1 + 8}" y="242.5" width="${x2 - x1 - 16}" height="4" rx="2" fill="${YEL}"/>`);
+      };
+      // cd /var/log, sudo -i, exit, cd. Pano gerçeği gibi aradaki yaprakları da çevirir.
+      const [A, B, C, D] = [1.9, 4.3, 6.9, 9.1], turn = (t, words) => words.map((s, i) => [t + i * .28, s]);
+      const board = panel(295, 511, 39, [[0, 'ogrenci'], ...turn(B, ['ayse', 'root']), ...turn(C, ['svc-web', 'ogrenci'])], [[B, C + 2]]) +
+        panel(532, 749, 39, [[0, 'atolye']], []) +
+        panel(771, 1081, 46, [[0, '~'], ...turn(A, ['/etc', '/home', '/var/log']), ...turn(B, ['/tmp', '~']), ...turn(C, ['/srv', '/var/log']), ...turn(D, ['~'])], [[A, C + 2], [D, 9.8]]) +
+        panel(1103, 1226, 92, [[0, '$'], ...turn(B + .28, ['#']), ...turn(C + .28, ['$'])], [[B, C + 2]]);
+
+      // Değişikliği yapan komut panonun altında yazılır
+      const cmds = [['cd /var/log', .5, A], ['sudo -i', 3.2, B], ['exit', 6.2, C], ['cd', 8.7, D]].map(([t, from, at], i, all) => {
+        const size = 30, x = 760 - t.length * size * .3, end = i + 1 < all.length ? all[i + 1][1] - .15 : 9.9, step = Math.min(.1, (at - from) / t.length);
+        return [...t].map((ch, n) => k.show([[from + n * step, end]], label(x + n * size * .6, 330, size, YEL, ch))).join('');
+      }).join('');
+
+      const hand = (len, sw, t, a = 0, c = '#24242a') => k.move('s-turn', 0, t, [1422, 215], `<g transform="rotate(${a} 1422 215)"><path d="M1422 220V${215 - len}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/></g>`, { a: '-360deg' }, EVER);
+      const clock = [0, 90, 180, 270].map(a => `<path d="M1422 185V190" stroke="#24242a" stroke-width="3" transform="rotate(${a} 1422 215)"/>`).join('') + hand(15, 4.5, 43200, 300) + hand(24, 3.4, 3600, 60) + hand(26, 1.8, 60, 0, '#b08a2e') + '<circle cx="1422" cy="215" r="3" fill="#24242a"/>';
+      const lamp = k.lit(0, disc(1342, 129, 27), { n: EVER, t: 5, c: '#fff6c4', o: .55 }) + k.lit(0, disc(1342, 129, 46), { n: EVER, t: 5, o: .13 });
+      const windows = [[144, 275], [162, 292], [350, 336], [380, 350], [548, 356], [952, 358], [1072, 334], [1098, 352], [1262, 322], [1475, 318]].map(([x, y], i) => k.lit(i * .7 % 4, rect(x, y, 6, 8), { n: EVER, t: 5, o: .7 })).join('');
+      return windows + board + cmds + clock + lamp;
+    }),
+
     // Ders sonu, Linux Dağıtımları: dört distro'da da uname yazılır. İstekler aynı kernel'a gider, hepsine aynı cevap döner.
     'dagitimlar-son': scene('dagitimlar-son', 1520, 390, k => {
       const { rect, disc } = k, END = 9.3;
@@ -851,32 +886,30 @@
       return screen + glow + globe + plates + lamps + pin + idle;
     }),
 
-    // sudo -i: anahtar $ tarafından # tarafına döner, kullanıcı değişir ve kilitler açılır
+    // sudo -i banka kasasında: kapının kolu döner, tabeladaki kullanıcı ve işaret değişir, kutular açılır
     root: scene('root', 1520, 330, k => {
-      const { rect, disc } = k, DARK = '#24242a', E = 'ease-in-out';
-      const ENTER = 2.6, ROOT = 3.1, PWD = 6.1, END = 9.5, USER = [[0, ROOT], [END, CYCLE]], IS = [[ROOT, END]];
+      const { rect, disc } = k, DARK = '#24242a', E = 'animation-timing-function:ease-in-out';
+      const ENTER = 2.4, ROOT = 4, PWD = 6.4, END = 9.4, X = 296, SIZE = 21.5, CH = SIZE * .6;
+      const text = (x, y, t, more = '') => label(x, y, SIZE, DARK, t, 'font-weight="700" ' + more);
+      const type = (y, t, from, end) => [...t].map((c, i) => k.show([[from + i * .13, end]], text(X + i * CH, y, c))).join('');
+      const mark = (col, n) => `<rect x="${X + col * CH - 3}" y="106" width="${n * CH + 6}" height="26" rx="3" fill="${YEL}"/>`;
 
-      // Ekran: değişen üç yer vurgulanır; pwd, ~ işaretinin artık /root olduğunu gösterir
-      const { at, line } = crt(k, 136, [102, 137, 172, 207], END), su = [['root'], '@atolye:', ['~'], ['#']];
-      const screen = line(0, [['ogrenci'], '@atolye:', ['~'], ['$']], 'sudo -i', 0, 1.2, ENTER) + line(1, su, 'pwd', ROOT, 5.2, PWD) + k.show([[PWD, END]], at(2, 0, '/root')) + line(3, su, '', PWD, END, END);
+      // Tabela terminal gibi okunur; pwd, ~ işaretinin artık /root olduğunu gösterir
+      const sign = k.show([[0, ROOT], [END, CYCLE]], text(X, 126, 'ogrenci@atolye:~$')) + type(160, 'sudo -i', 1.1, ROOT) +
+        k.show([[ROOT, END]], mark(0, 4) + mark(12, 1) + mark(13, 1) + text(X, 126, 'root@atolye:~#')) + type(160, 'pwd', 5.5, END) + k.show([[PWD, END]], text(X, 194, '/root'));
 
-      const plate = (x, y, w, h, t, size, spans, ring) => k.show(spans, label(x + w / 2, y + h / 2 + size * .33, size, DARK, t, 'text-anchor="middle" font-weight="700"') + (ring ? `<g fill="none" stroke="#e0b93c" stroke-width="${ring}">${rect(x, y, w, h, 0, 4)}</g>` : ''));
-      const ALL = [[0, CYCLE]], sign = (x, t, on, off) => plate(x, 180, 26.5, 26.5, t, 22, on, 4) + plate(x, 180, 26.5, 26.5, t, 22, off);
-      const plates = plate(1015, 52, 216, 35.5, 'ogrenci', 26, USER, 5) + plate(1015, 52, 216, 35.5, 'root', 26, IS, 5) + sign(833.5, '$', USER, IS) + sign(954.5, '#', IS, USER) +
-        [[1033.5, 'ayar'], [1171.5, 'hesap'], [1310.5, 'servis']].map(([x, t]) => plate(x, 140, 80, 32.5, t, 18, ALL)).join('');
+      // Kol iki turda açılır, cıvatalar sırayla yanar, sonunda geri kilitlenir
+      const O = 'transform-origin:760px 164.500px;transform:rotate', turn = (t, v) => [t, `${O}(${v}deg);${E}`];
+      const wheel = k.loop([turn(0, 0), turn(ENTER, 0), turn(3.1, 150), turn(3.3, 150), turn(ROOT, 288), turn(END, 288), [CYCLE, `${O}(0deg)`]], k.cut(disc(760, 164.5, 95)));
+      const bolts = Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8; return k.show([[ENTER + .1 + i * .095, END]], `<circle cx="${(760 + 146.3 * Math.sin(a)).toFixed(1)}" cy="${(164.5 - 146.3 * Math.cos(a)).toFixed(1)}" r="6" fill="${YEL}"/>`); }).join('');
 
-      // Anahtar: görselde dik duran kol örtülür, aynı kol iki işaret arasında döner
-      const turn = (x, y, v) => `transform-origin:${x}px ${y}px;transform:rotate(${v}deg);animation-timing-function:${E}`;
-      const spin = (x, y, a, b, t, d, body) => k.loop([[0, turn(x, y, a)], [t, turn(x, y, a)], [t + d, turn(x, y, b)], [END, turn(x, y, b)], [END + .4, turn(x, y, a)], [CYCLE, turn(x, y, a)]], body);
-      const knob = `<g fill="#d5d1c5">${rect(888, 145, 38, 102)}</g><circle cx="907" cy="194" r="35.5" fill="#a5a49f" stroke="${DARK}" stroke-width="2.6"/>` + spin(907, 194, -90, 90, ENTER, .5, k.cut(rect(896, 148, 22, 91, 0, 5)));
-
-      // Kapılar: kilit döner, lambası yanar
-      const open = i => ROOT + .3 + i * .35;
-      const locks = [1035, 1174, 1312.5].map((x, i) => spin(x, 206, 0, 90, open(i), .3, k.cut(disc(x, 206, 11)))).join('');
-      const lamps = [1073, 1211.5, 1350.5].map((x, i) => k.show([[open(i) + .3, END]], `<circle cx="${x}" cy="294.5" r="15" fill="${YEL}" opacity=".3"/><circle cx="${x}" cy="294.5" r="7.6" fill="${YEL}"/>`)).join('');
-
-      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
-      return screen + knob + plates + locks + lamps + idle;
+      const boxes = [[1069, 'ayar'], [1228.5, 'hesap'], [1388, 'servis']].map(([x, t], i) => {
+        const at = ROOT + .3 + i * .35, key = v => `transform-origin:${x - 44.5}px 164px;transform:rotate(${v}deg);${E}`;
+        return label(x, 130, 17, DARK, t, 'text-anchor="middle" font-weight="700"') + k.loop([[0, key(0)], [at, key(0)], [at + .3, key(90)], [END, key(90)], [END + .3, key(0)], [CYCLE, key(0)]], k.cut(disc(x - 44.5, 164, 10))) +
+          k.show([[at + .3, END]], `<circle cx="${x}" cy="202.500" r="20" fill="${YEL}" opacity=".3"/><circle cx="${x}" cy="202.500" r="10" fill="${YEL}"/>`);
+      }).join('');
+      const brass = [[56, 243.5], [241, 243.5]].map(([x, y], i) => k.lit(i * 1.2, disc(x, y, 7), { n: EVER, t: 2.5, c: '#fff6c4', o: .7 })).join('');
+      return sign + wheel + bolts + boxes + brass;
     }),
 
     // Üst üste shell'ler: üstteki root shell kapanınca alttaki kendi shell'in kalır. Yazılacak komut soru işaretiyle gizlidir.
@@ -902,23 +935,23 @@
       return screen + under + box + plate(222, 34.5, 'ogrenci $', 23) + lamp(239.5, USER) + head + idle;
     }),
 
-    // Sade prompt: yalnızca $ görünür, eksik üç bilgi komutlarla tek tek öğrenilir. Sorudaki # gösterilmez.
+    // Sade prompt, yazıları sökülmüş dükkân: tabelada yalnızca $ kalmış. Her komut bir vitrini aydınlatır. Sorudaki # gösterilmez.
     bare: scene('bare', 1520, 330, k => {
-      const { disc } = k, DARK = '#24242a', END = 9.5;
-      const ROWS = [94, 118.5, 143, 167.5, 192, 216.5], { at, line } = crt(k, 136, ROWS, END, 19);
+      const { rect } = k, DARK = '#24242a', END = 9.5;
       const mid = (x, y, t, size, c, more = '') => label(x, y + size * .33, size, c, t, 'text-anchor="middle" ' + more);
+      // [komut, çıktı, levha, yazılır, Enter, vitrin x, genişlik]
+      const ASK = [['whoami', 'www-data', 'kullanıcı', .7, 1.9, 236, 300], ['hostname', 'web01', 'makine', 3.2, 4.7, 611, 300], ['pwd', '/var/www', 'dizin', 6, 6.8, 989, 201]];
+      const shop = ASK.map(([cmd, out, name, type, enter, x, w], i) => {
+        const c = x + w / 2, left = c - (cmd.length + 2) * 6.9, from = i ? ASK[i - 1][4] + .5 : 0;
+        return k.show([[enter, END]], `<g fill="${YEL}"><g opacity=".2">${rect(x, 118, w, 143.5, 0, 0)}</g><g opacity=".12"><polygon points="${x},294 ${x + w},294 ${x + w + 24},330 ${x - 24},330"/></g></g>`) +
+          k.show([[from, END]], label(left, 158, 23, YEL, '$')) + [...cmd].map((ch, n) => k.show([[type + n * .13, END]], label(left + (n + 2) * 13.8, 158, 23, '#e4e1d4', ch))).join('') +
+          k.show([[enter, END]], mid(c, 212, out, 36, YEL, 'font-weight="700"')) + mid([382, 760, 1090][i], 308.5, name, 17, DARK, 'font-weight="700"');
+      }).join('');
 
-      // [komut, çıktı, levha, satır görünür, yazılır, Enter, x]
-      const ASK = [['whoami', 'www-data', 'kullanıcı', 0, 1.1, 2.3, 937.5], ['hostname', 'web01', 'makine', 2.3, 3.3, 4.8, 1123], ['pwd', '/var/www', 'dizin', 4.8, 5.8, 6.6, 1308]];
-      const body = ASK.map(([cmd, out, name, from, type, enter, x], i) =>
-        line(i * 2, ['$'], cmd, from, type, enter) + k.show([[enter, END]], at(i * 2 + 1, 0, out)) +
-        k.show([[0, enter], [END, CYCLE]], mid(x, 184, '?', 40, '#6d7a86')) + k.show([[enter, END]], mid(x, 184, out, 22, YEL)) +
-        mid(x, 280.5, name, 14.5, DARK, 'font-weight="700"') +
-        k.show([[enter, END]], `<circle cx="${x - 65}" cy="280.5" r="15" fill="${YEL}" opacity=".3"/><circle cx="${x - 65}" cy="280.5" r="7.6" fill="${YEL}"/>`)).join('');
-
-      const head = mid(1123, 69.5, "PS1='$ '", 24, DARK, 'font-weight="700"');
-      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
-      return body + head + idle;
+      // Sökülen harflerin solgun izi: eksik olan kullanıcı, makine ve dizin
+      const ghost = [[372, 'kullanıcı@'], [760, 'makine:'], [1050, 'dizin']].map(([x, t]) => mid(x, 57, t, 42, '#7ca9b1', 'font-weight="700"')).join('');
+      const lamps = [373, 760, 1147].map((x, i) => k.lit(i * .8, `<ellipse cx="${x}" cy="24" rx="22" ry="4.500"/>`, { n: EVER, t: 5, c: '#fff6c4', o: .9 })).join('');
+      return ghost + mid(1240, 60, '$', 70, DARK, 'font-weight="700"') + lamps + shop;
     }),
 
     // Değişkenler: ad kutunun üstünde, değer içindeki kartta. $ olmadan kart çıkmaz. PS1 öğrenciye kalır.
@@ -943,19 +976,73 @@
       return screen + boxes + mid(1123, 69.5, 'değişkenler', 24) + idle;
     }),
 
-    // PS1 kalıbı: değerde geçen kaçış dizisinin düğmesi yanar, altında yerine gelen bilgi görünür. \t öğrenciye kalır.
+    // PS1 kalıbı matbaada: kaçış dizileri harf kasasından dizilir, merdane geçer, kâğıda gerçek değerler basılır. \t öğrenciye kalır.
     ps1: scene('ps1', 1520, 330, k => {
-      const { rect, disc } = k, DARK = '#24242a', A = 3.3, B = 6.9, END = 9.5;
-      const { line } = crt(k, 136, [108, 150, 192], END, 19), mid = (x, y, t, size, c = DARK) => label(x, y + size * .33, size, c, t, 'text-anchor="middle" font-weight="700"');
-      const P1 = "PS1='\\u:\\w\\$ '", P2 = "PS1='[\\h] \\w\\$ '";
-      const screen = line(0, [['ogrenci'], '@', ['atolye'], ':', ['~'], '$'], P1, 0, 1.1, A) + line(1, [['ogrenci'], ':', ['~'], '$'], P2, A, 4.4, B) + line(2, ['[', ['atolye'], '] ', ['~'], '$'], '', B, END, END);
-      const head = [['\\u@\\h:\\w\\$', [[0, A], [END, CYCLE]]], ['\\u:\\w\\$', [[A, B]]], ['[\\h] \\w\\$', [[B, END]]]].map(([t, on]) => k.show(on, mid(1123, 69.5, t, 26))).join('');
+      const { rect } = k, DARK = '#24242a', TABLE = '#3f3f43';
+      const mid = (x, y, t, size, c = DARK, more = 'font-weight="700"') => label(x, y + size * .33, size, c, t, 'text-anchor="middle" ' + more);
+      const CASE = { '\\u': [130, 106], '\\h': [228, 106], '\\w': [322, 106], '\\$': [130, 222], '\\t': [228, 222], '\\d': [322, 222] };
+      const tray = Object.entries(CASE).map(([t, [x, y]]) => mid(x, y, t, 32, '#f0e6cf')).join('') + k.lit(0, rect(190, 176, 74, 90, 0, 3), { n: EVER, t: 2.5, o: .35 });
 
-      const keys = [[907.5, '\\u', 'ogrenci', [[0, B], [END, CYCLE]]], [1051, '\\h', 'atolye', [[0, A], [B, CYCLE]]], [1194.5, '\\w', '~', [[0, CYCLE]]], [1338, '\\t', '', []]].map(([x, t, v, on]) =>
-        k.show(on, `<g fill="${YEL}">${rect(x - 26, 137.5, 52, 52, 0, 3)}${rect(x - 4.5, 202, 9, 28, 0, 0)}</g>` + mid(x, 257.5, v, 19, YEL)) + mid(x, 163.5, t, 30)).join('') + mid(1338, 257.5, '?', 26, '#8b97a3');
+      // [başlar, kalıp, kâğıttaki parçalar]; altı çizili olanlar kaçış dizisinden gelir
+      const JOBS = [[.2, ['\\u', ':', '\\w', '\\$', ''], [['ogrenci'], ':', ['~'], ['$']]], [5, ['[', '\\h', ']', '\\$', ''], ['[', ['atolye'], ']', ['$']]]];
+      const BX = [526.5, 643, 760, 877, 993.5], SWEEP = 1.9, PRINT = 3, STEP = 5;
+      const jobs = JOBS.map(([t0, type, out], j) => {
+        const end = j ? 9.8 : STEP, put = i => t0 + .15 + i * .3, ink = i => t0 + SWEEP + (4 - i) * .16;
+        const blocks = type.map((t, i) => k.show([[ink(i), end]], `<g fill="${YEL}">${rect(BX[i] - 52, 53, 104, 101, 0, 2)}</g>`) + k.show([[put(i), end]], t ? mid(BX[i], 103, t, 46) : '<path d="M978 112V122H1009V112" fill="none" stroke="#24242a" stroke-width="4"/>') +
+          (CASE[t] ? k.show([[put(i) - .15, put(i) + .25]], `<g fill="${YEL}" opacity=".55">${rect(CASE[t][0] - 38, CASE[t][1] - 44, 76, 88, 0, 3)}</g>`) : '')).join('');
+        let n = 0; const S = 50, CH = S * .6, width = out.reduce((a, p) => a + (Array.isArray(p) ? p[0] : p).length, 0) * CH, x0 = 760 - width / 2;
+        const paper = out.map((p, i) => { const hot = Array.isArray(p), t = hot ? p[0] : p, x = x0 + n * CH, at = t0 + PRINT + i * .12; n += t.length;
+          return k.show([[at, end]], label(x, 265, S, DARK, t, 'font-weight="700"') + (hot ? `<rect x="${x + 2}" y="275" width="${t.length * CH - 4}" height="5" fill="#5f9dab"/>` : '')); }).join('');
+        return blocks + paper;
+      }).join('');
+
+      // Merdane yatar, kalıpların üstünden sağdan sola geçer ve yerine döner
+      const roll = (x, y, a) => `transform-origin:1263px 63px;transform:translate(${x}px,${y}px) rotate(${a}deg);animation-timing-function:ease-in-out`, home = roll(0, 0, 0);
+      const trip = t => [[t + 1.3, home], [t + SWEEP - .1, roll(-150, 40, -90)], [t + SWEEP + .8, roll(-790, 40, -90)], [t + SWEEP + 1.35, home]];
+      const shape = '<rect x="1158" y="31" width="208" height="64" rx="4"/><polygon points="1138,57 1146,57 1146,49 1158,49 1158,103 1367,103 1367,49 1379,49 1379,57 1387,57 1387,70 1380,70 1380,104 1373,112 1274,112 1271,124 1277,125 1277,141 1247,141 1247,125 1254,124 1251,112 1152,112 1145,104 1145,70 1138,70"/><path d="M1246 139H1279Q1287 150 1280 175Q1279 205 1284 245Q1286 283 1262 283Q1239 283 1240 245Q1246 205 1244 175Q1239 150 1246 139Z"/>';
+      const roller = `<polygon points="1132,24 1400,24 1400,122 1300,130 1300,294 1232,294 1232,130 1132,122" fill="${TABLE}"/>` + k.loop([[0, home], ...trip(.2), ...trip(5), [CYCLE, home]], k.cut(shape));
+      return tray + jobs + roller;
+    }),
+
+    // ~/.bashrc: shell'de verilen PS1 yeni shell'e geçmez, bash dosyayı satır satır okuyup prompt'u yeniden kurar
+    bashrc: scene('bashrc', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', END = 9.5, READ = [4.4, 5.1, 5.8], NEW = 6.6;
+      const { line } = crt(k, 136, [108, 150, 192], END, 19);
+      const screen = line(0, [['ogrenci@atolye:~$']], "PS1='deneme> '", 0, .7, 2.4) + line(1, [['deneme>']], 'bash', 2.4, 3, 4.1) + line(2, [['ogrenci@atolye:~$']], '', NEW, END, END);
+
+      const rows = ['# Etkileşimli bash oturumlarında okunur.', 'HISTSIZE=1000', "PS1='\\u@\\h:\\w\\$ '"].map((t, i) => {
+        const y = 162 + i * 44.5, on = [[READ[i], i < 2 ? READ[i + 1] : END]];
+        return k.show(on, `<g fill="${YEL}">${rect(912, y - 17, 452, 34, 0, 4)}</g>`) + label(924, y + 6, 18, i ? DARK : '#6f6a5e', t, 'font-weight="600"') +
+          k.show([[READ[i], END]], `<circle cx="879" cy="${y}" r="14" fill="${YEL}" opacity=".35"/><circle cx="879" cy="${y}" r="7.4" fill="${YEL}"/>`);
+      }).join('');
 
       const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
-      return screen + head + keys + idle;
+      return screen + label(1123, 77.5, 24, DARK, '~/.bashrc', 'text-anchor="middle" font-weight="700"') + rows + idle;
+    }),
+
+    // Komut geçmişi arşivi: oturumun satırları önce klipslikte (bellekte) durur, exit ile dosyanın kartlarına geçer
+    history: scene('history', 1520, 330, k => {
+      const { rect } = k, DARK = '#24242a', CARD = '#f6efdc', END = 9.6, S = 21, CH = S * .6, OUT = 5.4;
+      const mid = (x, y, t, size, c, more = '') => label(x, y + size * .33, size, c, t, 'text-anchor="middle" ' + more);
+      const X = 306, Y = [152, 188, 224], CX = [564, 757, 950, 1143, 1336], CMD = [['pwd', .7, 1.6], ['whoami', 2.1, 3.3], ['exit', 3.9, OUT]];
+
+      const pad = mid(356, 119, 'bu oturum', 16, '#6f6a5e', 'font-weight="600"') + CMD.map(([cmd, type, enter], i) => {
+        const gone = OUT + .5 + i * .7, from = i ? CMD[i - 1][2] : 0;
+        return k.show([[enter, gone]], `<g fill="${YEL}">${rect(X - 5, Y[i] - 14, 109, 28, 0, 3)}</g>`) + k.show([[from, gone]], label(X, Y[i] + 7, S, DARK, '$')) +
+          [...cmd].map((c, n) => k.show([[type + n * .13, gone]], label(X + (n + 2) * CH, Y[i] + 7, S, DARK, c, 'font-weight="700"'))).join('');
+      }).join('');
+
+      const num = (i, c) => label(CX[i] - 76, 136, 17, c, String(i + 1));
+      const old = ['ls', 'cd /var/log'].map((t, i) => num(i, '#6f6a5e') + mid(CX[i], 172, t, 23, '#6f6a5e', 'font-weight="600"')).join('');
+      const slips = CMD.map(([cmd], i) => {
+        const x = CX[i + 2], go = OUT + .5 + i * .7, land = go + .6, at = (dx, dy, o) => `transform:translate(${dx}px,${dy}px);opacity:${o};animation-timing-function:ease-in-out`, a = [356 - x, Y[i] - 172];
+        const slip = `<g fill="${YEL}">${rect(x - 60, 155, 120, 34, 0, 3)}</g>` + mid(x, 172, cmd, 23, DARK, 'font-weight="700"');
+        return k.show([[land, END]], num(i + 2, DARK)) + k.loop([[0, at(...a, 0)], [go - .01, at(...a, 0)], [go, at(...a, 1)], [land, at(0, 0, 1)], [END, at(0, 0, 1)], [END + .2, at(0, 0, 0)], [CYCLE, at(...a, 0)]], slip);
+      }).join('');
+
+      const plate = `<rect x="822" y="247" width="256" height="46" rx="4" fill="${CARD}" stroke="${DARK}" stroke-width="3"/>` + mid(950, 270, '~/.bash_history', 23, DARK, 'font-weight="700"');
+      const lamp = k.lit(0, '<polygon points="1218,0 1356,0 1410,102 1172,102"/>', { n: EVER, t: 5, c: '#fff6c4', o: .16 });
+      return lamp + old + plate + pad + slips;
     }),
 
     '01-introduction': scene('01-introduction', 1520, 515, k => {
