@@ -90,7 +90,7 @@ LAB.addChapter({
             {t: "Paket yöneticisi", why: "Kali apt, Fedora dnf kullanır."},
             {t: "Varsayılan ayarlar", why: "Her distro kendi varsayılanlarını seçer."},
             {t: "Linux kernel'ı", ok: true, why: "Sürümü farklı olabilir ama ikisi de Linux kernel'ı üzerine kuruludur."} ] },
-          teach: '<p><b>Distribution</b> (distro), Linux kernel\'ını araçlar, paket yöneticisi ve varsayılan ayarlarla birleştiren hazır bir işletim sistemidir.</p><p>Ubuntu, Debian, Fedora ve Kali farklı distro\'lardır ama hepsinin altında Linux kernel\'ı çalışır: kasa farklı, çekirdek aynı.</p>' + LAB.fig('distrolar', 1520, 408, { gears: [[187, 246, 87], [573, 257, 87], [940, 215, 87], [1313, 248, 87]], labels: [['Debian', 'Kararlı'], ['Ubuntu', 'Genel amaçlı'], ['Fedora', 'Yeni sürümler'], ['Kali', 'Güvenlik testi']] }),
+          teach: '<p><b>Distribution</b> (distro), Linux kernel\'ını araçlar, paket yöneticisi ve varsayılan ayarlarla birleştiren hazır bir işletim sistemidir.</p><p>Ubuntu, Debian, Fedora ve Kali farklı distro\'lardır ama hepsinin altında Linux kernel\'ı çalışır: kasa farklı, çekirdek aynı.</p>' + LAB.fig('distrolar', 1520, 408, { gears: [[187, 246, 87], [573, 257, 87], [940, 215, 87], [1313, 248, 87]], labels: [['Debian', 'Kararlı, apt kullanır'], ['Ubuntu', 'Genel amaçlı, apt kullanır'], ['Fedora', 'Yeni sürümler, dnf kullanır'], ['Kali', 'Güvenlik testi, apt kullanır']] }),
           question: 'Ubuntu\'da öğrendiğin ls, cd ve cat, Fedora\'da da çalışır mı?',
           options: [
             { t: 'Hayır, her distro\'nun kendi komutları var', why: 'Paket yöneticisi gibi araçlar değişir, ama temel komutlar ortaktır.' },
@@ -101,7 +101,7 @@ LAB.addChapter({
             {t: "Kali günlük işlerde de en güvenli seçenektir", why: "Kali test araçlarıyla gelir, bu onu daha güvenli bir masaüstü yapmaz."},
             {t: "Genel amaçlı bir distro daha uygun olur", ok: true, why: "Kali güvenlik testi için hazırlanır. Günlük kullanımda Ubuntu veya Mint daha rahattır."},
             {t: "Kali'de tarayıcı çalışmaz", why: "Çalışır. Sorun çalışmaması değil, amacının farklı olması."} ] },
-          teach: '<p>Distro seçimi amaca bağlıdır:</p><table><tr><td>Sunucu</td><td>Debian, Ubuntu Server, Red Hat Enterprise Linux</td></tr><tr><td>Masaüstü</td><td>Ubuntu, Fedora, Linux Mint</td></tr><tr><td>Güvenlik testi</td><td>Kali Linux, Parrot OS</td></tr></table>',
+          teach: '<p>Distro seçimi amaca bağlıdır:</p><table class="uses"><tr><td>' + LAB.icon('sunucu') + '</td><td>Sunucu</td><td>Debian, Ubuntu Server, Red Hat Enterprise Linux</td></tr><tr><td>' + LAB.icon('masaustu') + '</td><td>Masaüstü</td><td>Ubuntu, Fedora, Linux Mint</td></tr><tr><td>' + LAB.icon('guvenlik') + '</td><td>Güvenlik testi</td><td>Kali Linux, Parrot OS</td></tr></table>',
           question: 'Güvenlik testlerinde Kali veya Parrot\'un tercih edilmesinin asıl nedeni ne?',
           options: [
             { t: 'Kernel\'ları başka Linux\'larda bulunmayan özel bir çekirdektir', why: 'Onlar da Linux kernel\'ı kullanır. Aynı araçlar başka distro\'lara da kurulabilir.' },
@@ -112,7 +112,7 @@ LAB.addChapter({
             {t: "Hayır, ikisi de apt kullanır", ok: true, why: "İkisi de Debian tabanlıdır. Ortak köken burada işe yarar: aynı araç, aynı .deb biçimi."},
             {t: "Evet, Kali dnf kullanır", why: "dnf Fedora ve Red Hat ailesindedir."},
             {t: "Evet, Kali'de paket yöneticisi yoktur", why: "Vardır: apt."} ] },
-          teach: '<p>Distro\'lar birbirinden türer. Ubuntu, Kali ve Parrot <b>Debian</b> tabanlıdır. Bu yüzden <code>.deb</code> paketleri ve <code>apt</code> hepsinde tanıdık gelir.</p><div class="family"><b>Debian</b><ul><li>Ubuntu</li><li>Kali</li><li>Parrot</li></ul></div><p>Debian kararlılığıyla bilinir: paketler uzun süre test edilir, bu yüzden en yeni sürümler geç gelebilir.</p>',
+          teach: '<p>Distro\'lar birbirinden türer. Ubuntu, Kali ve Parrot <b>Debian</b> tabanlıdır. Bu yüzden <code>.deb</code> paketleri ve <code>apt</code> hepsinde tanıdık gelir.</p>' + LAB.fig('aile', 1520, 428, { labels: [['Debian', 'Kaynak dağıtım', 245], ['Ubuntu', 'Debian tabanlı', 760], ['Kali', 'Debian tabanlı', 1049], ['Parrot', 'Debian tabanlı', 1330]] }) + '<p>Debian kararlılığıyla bilinir: paketler uzun süre test edilir, bu yüzden en yeni sürümler geç gelebilir.</p>',
           question: 'Yıllarca sorunsuz çalışması gereken bir sunucu kuruyorsun. Debian\'ın yaklaşımı neden uygun?',
           options: [
             { t: 'Her programın en yeni sürümünü ilk gün verir', why: 'Bu rolling release distro\'lara benzer, örneğin Arch. Debian stable bunun tersini yapar.' },
@@ -123,7 +123,7 @@ LAB.addChapter({
             {t: "LTS her zaman daha hızlıdır", why: "LTS hızla değil, destek süresiyle ilgilidir."},
             {t: "LTS'de açık bulunmaz", why: "Bulunur, ama uzun süre düzeltmesi gelir."},
             {t: "Sık sık sürüm yükseltmeden güvenlik düzeltmesi alırsın", ok: true, why: "Her sürüm yükseltmesi kesinti ve risk demektir. LTS bunu seyrekleştirir."} ] },
-          teach: '<p>Bazı sürümlerde <b>LTS</b> (Long Term Support) etiketi görürsün. Bu sürümler normalden uzun süre güvenlik güncellemesi alır. Ubuntu LTS\'te standart destek beş yıldır.</p><dl class="bars"><dt>Ara sürüm</dt><dd style="--p:15%"><i></i>9 ay</dd><dt>LTS</dt><dd style="--p:100%"><i></i>5 yıl</dd></dl>',
+          teach: '<p>Bazı sürümlerde <b>LTS</b> (Long Term Support) etiketi görürsün. Bu sürümler normalden uzun süre güvenlik güncellemesi alır. Ubuntu LTS\'te standart destek beş yıldır.</p>' + LAB.fig('destek', 1520, 460, { labels: [['Ara sürüm', '9 ay destek'], ['LTS', '5 yıl destek']] }) + '<p>Ubuntu\'da ara sürümler altı ayda bir, LTS sürümleri iki yılda bir çıkar. Ara sürüm kullanıyorsan 9 ay dolmadan bir sonraki sürüme yükseltmen gerekir.</p>',
           question: 'Destek süresi bitmiş bir sunucu buldun. En önemli risk hangisi?',
           options: [
             { t: 'Yeni bulunan açıklar için düzeltme gelmez', ok: true, why: 'Açık herkesçe bilinir hale gelir ama sistem korunmasız kalır. İncelemelerde işletim sistemi sürümüne bu yüzden bakılır.' },
