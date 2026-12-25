@@ -148,7 +148,8 @@ t('PS1 ipuçları hataya göre değişir', () => {
 t('hel-error örnekleri simülasyonla aynı', () => {
   const st = step('hel-error');
   [st, st.alt].forEach(q => { const [cmd, ...out] = q.output.split('\n'); assert.equal(sh(cmd.slice(2)).err.trim(), out.join('\n'), cmd); });
-  assert(st.teach.includes(sh('$USER').err.trim()));
+  assert(st.teach.includes(sh('merhaba').err.trim())); assert(st.options.find(o => o.ok).why.includes(sh('ls /root').err.trim()));
+  assert.equal(sh('grep x Belgeler').err.trim(), 'grep: Belgeler: Is a directory');
 });
 t('PS1 atama ipuçları hataya göre değişir', () => {
   const st = step('pro-custom'), w = l => { const s = start(st), c = LAB.context(s, s.run(l)); assert(!st.check(c), l); return st.wrong(c) || ''; };
@@ -200,6 +201,39 @@ t('boyut sıralama ipuçları hataya göre değişir', () => {
 t('ls --sort ve derste verilen yardım örneği', () => {
   assert.match(sh('ls --sort=Size').err, /invalid argument 'Size' for '--sort'/); assert.match(sh('ls --sort').err, /requires an argument/); assert.match(sh('ls --sort=none').err, /Simülasyon/);
   assert.match(sh('ls -St').out, /^notlar/); assert.match(sh('ls -tS').out, /^yedek/); assert.match(sh('ls --help | grep recursive').out, /^\s+-R, --recursive.*\n$/);
+});
+t('head, tail ve sort hata mesajları gerçekle aynı', () => {
+  [['head yok', "head: cannot open 'yok' for reading: No such file or directory"], ['tail /etc/shadow', "tail: cannot open '/etc/shadow' for reading: Permission denied"], ['head Belgeler', "head: error reading 'Belgeler': Is a directory"], ['sort yok', 'sort: cannot read: yok: No such file or directory'], ['sort Belgeler', 'sort: read failed: Belgeler: Is a directory'], ['wc yok', 'wc: yok: No such file or directory']].forEach(([l, e]) => assert.equal(sh(l).err.trim(), e));
+});
+t('--help ipuçları hataya göre değişir', () => {
+  const st = step('hel-unameh');
+  [[st, 'uname'], [st.alt, 'id']].forEach(([q, n]) => {
+    [['N -h', /ikinci satır/], ['N -help', /her harf/], ['N help', /iki tire/], ['N -- help', /boşluk olmaz/], ['N –help', /uzun çizgi/], ['N --HELP', /küçük harf/], ['N --yok', /ikinci satır/], ['N--help', /boşluk koy/], ['man N', /kısa yardım/], ['help N', /yerleşik/], ['N', /işini yaptı/], ['curl -h', /başka bir komut/], ['ls --help', /başka bir komut/]].forEach(([l0, r]) => {
+      const l = l0.replace('N', n), s = start(q), c = LAB.context(s, s.run(l)); assert(!q.check(c), l); assert.match(q.wrong(c) || '', r, l); });
+    const s = start(q); assert(q.check(LAB.context(s, s.run(n + ' --help | head -3'))));
+  });
+  const s = start(st), c = LAB.context(s, s.run('Uname --help')); assert.match(st.wrong(c), /büyük ve küçük/);
+});
+t('-h her araçta gerçekteki gibi davranır', () => {
+  assert.equal(sh('curl -h').out, sh('curl --help').out); assert.match(sh('hostname -h').out, /^Usage/); assert.match(sh('whoami -h').err, /invalid option -- 'h'/); assert.match(sh('whoami x').err, /extra operand/); assert.equal(sh('whoami').out, 'ogrenci\n');
+  assert.match(sh('grep o /etc/hostname /etc/hosts').out, /^\/etc\/host/); assert.doesNotMatch(sh('grep -h o /etc/hostname /etc/hosts').out, /\/etc/);
+  assert.match(sh('cd -h').err, /^bash: cd: -h: invalid option/); assert.equal(sh('cd /etc', 'cd -').s.cwd, '/home/ogrenci');
+});
+t('ls -lh boyutları ve total satırını kısaltır', () => {
+  assert.match(sh('ls -l').out, /^total 5140\n/); const o = sh('ls -lh').out; assert.match(o, /^total 5\.1M\n/); assert.match(o, / 5\.0M .*yedek\.tar/); assert.match(o, / 4\.0K .*Belgeler/); assert.match(o, / 600 .*rapor/);
+  assert.match(sh('ls -lh /etc').out, /^total 24K\n/); assert.equal(sh('ls -h').out, sh('ls').out);
+});
+t('apropos ipuçları hataya göre değişir', () => {
+  const st = step('hel-apropos'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  [['apropos', /yazmadın/], ['man -k', /yazmadın/], ['appropos password', /yazılışı/], ['Apropos password', /küçük harfle/], ['apropos --help', /yardımı/], ['whatis passwd', /adını bildiğin/], ['man password', /adını ister/], ['help password', /help yalnızca/], ['password', /Adını bilmediğin/], ['apropos parola', /İngilizce/], ['apropos şifre', /İngilizce/], ['apropos "change my password"', /Tırnak/], ['apropos -a password banana', /birlikte/], ['apropos pasword', /Yazımı/], ['apropos expiry', /doğrudan/], ['apropos copy', /doğrudan/]
+  ].forEach(([l, r]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', r, l); });
+  ['apropos password', 'man -k password', 'apropos -a change password', 'apropos -s 1 password', 'apropos password | grep change'].forEach(l => assert(st.check(run(l)), l));
+  assert(st.alt.check(run('apropos copy'))); assert.match(st.alt.wrong(run('apropos move')), /fiili dene/);
+});
+t('apropos ve whatis seçenekleri', () => {
+  const n = l => sh(l).out.split('\n').filter(Boolean).map(x => x.split(' - ')[0].trim()).join(', ');
+  assert.equal(n('apropos -a change password'), 'chage (1), passwd (1)'); assert.equal(n('apropos -s 5 password'), 'passwd (5), shadow (5)'); assert.equal(n('apropos ^passwd'), 'passwd (1), passwd (5)'); assert.equal(n('apropos -e copy'), 'cp (1)');
+  assert.equal(n('apropos process'), 'kill (1), ps (1)'); assert.equal(n('whatis passwd'), 'passwd (1), passwd (5)'); assert.equal(sh('man -f ls').out, sh('whatis ls').out); assert.match(sh('whatis yok').err, /nothing appropriate/); assert.match(sh('apropos -s').err, /requires an argument/); assert.match(sh('apropos -z a').err, /invalid option/);
 });
 t('man ipuçları hataya göre değişir', () => {
   const st = step('hel-man'), w = (x, l) => { const s = start(x), c = LAB.context(s, s.run(l)); assert(!x.check(c), l); return x.wrong(c) || ''; };

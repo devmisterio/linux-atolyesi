@@ -97,6 +97,23 @@
     if (c.used('ls') && !c.err) return 'Bu liste ada göre sıralı. Boyuta göre sıralayan seçeneği ls --help ile bul.';
     return lsHint(c);
   };
+  // --help görevlerinde yapılan hataya göre ipucu
+  const helpHint = (c, cmd) => {
+    const l = c.line.trim(), on = new RegExp('^' + cmd + '\\s+(.*)').exec(l), a = on ? on[1] : '';
+    if (/[−–—]/.test(l)) return 'Bu, eksi işareti değil uzun çizgi. Klavyedeki - tuşuna iki kez bas.';
+    if (l.startsWith(cmd + '-')) return `${cmd} ile seçeneğin arasına boşluk koy.`;
+    if (l.split(/\s/)[0] !== cmd && l.split(/\s/)[0].toLowerCase() === cmd) return `Linux büyük ve küçük harfi ayırır. Komutun adı küçük harfle ${cmd}.`;
+    if (/^help\b/.test(l)) return `help yalnızca bash'in içindeki yerleşik komutları anlatır. ${cmd} ayrı bir program.`;
+    if (c.used('man')) return 'man de olurdu, ama burada kısa yardımı istiyoruz.';
+    if (a === '-h') return `${cmd}, -h seçeneğini tanımıyor. Hatanın ikinci satırını oku.`;
+    if (/^-help\b/.test(a)) return 'Tek tireyle yazınca her harf ayrı bir seçenek sayılır: -h -e -l -p. Uzun seçenek iki tire ile başlar.';
+    if (/^-+\s+-*help/.test(a)) return 'Tireler ile help arasında boşluk olmaz.';
+    if (/^help\b/i.test(a)) return 'Tiresiz yazınca bu bir seçenek sayılmaz. Başına iki tire koy.';
+    if (/^--help/i.test(a)) return 'Seçenek küçük harfle ve bitişik yazılır.';
+    if (/^--?\S/.test(a) && c.err) return 'Hatanın ikinci satırı hangi seçeneği yazman gerektiğini söylüyor.';
+    if (c.ran.some(x => x.name !== cmd && ['-h', '--help'].includes(x.args[0]))) return `Bu başka bir komutun yardımı. Aynısını ${cmd} için yap.`;
+    if (c.used(cmd) && !c.err) return `${cmd} çalıştı ve işini yaptı. Yardımı görmek için bir seçenek eklemen gerekiyor.`;
+  };
   // man görevlerinde yapılan hataya göre ipucu. cmd: kılavuzu istenen komut
   const manHint = (c, cmd) => {
     const l = c.line.trim();
@@ -111,6 +128,23 @@
     if (/^man\s+[2-8]\s/.test(l)) return 'Rakam kılavuzun bölümünü seçer. Bu adımda rakam yazmana gerek yok.';
     if (c.used('man')) return `Bu adımda ${cmd} komutunun kılavuzunu aç.`;
     if (new RegExp('^' + cmd + '\\b').test(l)) return `Komutu çalıştırdın. Kılavuzu için başına man yaz.`;
+  };
+  // apropos görevlerinde yapılan hataya göre ipucu. found: aranan satır, miss: sonuç var ama komut yoksa
+  const aproposHint = (c, miss) => {
+    const l = c.line.trim(), a = (/^(?:apropos|man\s+(?:-k|--apropos))\s+(.*)/.exec(l) || [])[1];
+    if (/^(apropos|man\s+-k)$/.test(l)) return 'Aranacak kelimeyi yazmadın. Komutun ne iş yaptığını anlatan İngilizce bir kelime ver.';
+    if (/^(ap+rop\w*|a\s+propos|appropos|apropo)\b/.test(l) && a === undefined) return 'Çok yakın. Komutun yazılışı: apropos.';
+    if (/^(Apropos|APROPOS)\b/.test(l)) return 'Linux büyük ve küçük harfi ayırır. Komutun adı küçük harfle apropos.';
+    if (c.arg('apropos', '--help')) return 'Bu apropos\'un yardımı. Şimdi aradığın işi anlatan bir kelimeyle çalıştır.';
+    if (/^whatis\b|^man\s+-f\b/.test(l)) return 'whatis adını bildiğin komutu açıklar. Burada ad değil, açıklama aranacak.';
+    if (/^man\b/.test(l) && a === undefined) return 'man sayfanın adını ister, sen ise adı bilmiyorsun. Açıklamalarda arayan komut apropos.';
+    if (/^help\b/.test(l)) return 'help yalnızca bash\'in kendi komutlarını anlatır. Man açıklamalarında arayan komut apropos.';
+    if (a === undefined) return 'Adını bilmediğin komutu bulmak için man açıklamalarında ara: apropos ve bir kelime.';
+    if (/[çğıöşüÇĞİÖŞÜ]|parola|sifre|kopya|dosya|degis|kullanici/i.test(a)) return 'Man açıklamaları İngilizce. Aynı kelimenin İngilizcesini dene.';
+    if (/^["'].*\s.*["']/.test(a) && c.err) return 'Tırnak içindeki sözler yan yana, aynen aranır. Tek kelimeyle dene.';
+    if (/\s-?-?a(nd)?\b|^-a/.test(' ' + a) && c.err) return '-a bütün kelimelerin birlikte geçmesini ister. Tek kelimeyle dene.';
+    if (c.err.includes('nothing appropriate')) return 'Bu kelime hiçbir açıklamada geçmiyor. Yazımı kontrol et ya da daha sık kullanılan bir kelime seç.';
+    return miss;
   };
   // PS1'e değer verirken yapılan hataya göre ipucu
   const ps1Hint = c => {
@@ -353,50 +387,50 @@
             why: 'yedek.tar en başta. -l eklersen boyutu da görürsün, -h ile okunur olur: ls -lhS. Dizinlerde yazan 4096, içindekilerin toplamı değildir.',
             check: c => bySize(c, false),
             wrong: c => sizeHint(c, false) },
-          { id: 'hel-error',
+          { id: 'hel-error', banner: 'images/hata.jpg',
             alt: { question: 'Bu mesaja göre sorun ne?', output: '$ cd /root\nbash: cd: /root: Permission denied', options: [
               { t: '/root diye bir dizin yok', why: 'O zaman son parçada "No such file or directory" yazardı.' },
               { t: '/root dizinine girme yetkin yok', ok: true, why: 'Sorun son parçada: Permission denied. Başta iki ad var, çünkü cd ayrı bir program değil, bash\'in içinde yerleşik bir komut.' },
               { t: 'bash, cd komutunu bulamadı', why: 'O zaman mesaj "bash: cd: command not found" olurdu.' }] },
-            teach: '<p>Hata mesajları çoğu zaman iki nokta ile ayrılmış parçalardan oluşur. Soldan sağa oku:</p><pre>bash: ogrenci: command not found\n│     │        └ sorun: komut yok\n│     └ neyle ilgili: ogrenci\n└ kim söylüyor: bash</pre><p>Başta bir komutun adı varsa o komut çalışmış ama işini yapamamış demektir.</p>',
+            teach: '<p>Hata mesajları çoğu zaman iki nokta ile ayrılmış parçalardan oluşur. Soldan sağa oku:</p><pre>$ merhaba\nbash: merhaba: command not found\n│     │        └ sorun: böyle bir komut yok\n│     └ neyle ilgili: merhaba\n└ kim söylüyor: bash</pre><p>Başta <code>bash</code> yerine bir komutun adı varsa o komut çalışmış ama işini yapamamış demektir.</p>',
             question: 'Bu mesaj ne söylüyor?', output: '$ cat ozet.txt\ncat: ozet.txt: No such file or directory',
             options: [
               { t: 'cat kurulu değil, bash onu bulamadı', why: 'O zaman mesaj bash ile başlardı: "bash: cat: command not found".' },
-              { t: 'cat çalıştı ama ozet.txt yok', ok: true, why: 'Mesaj cat ile başlıyor, yani komut çalıştı. Dosyayı bulunduğun dizinde bulamadı. Önce adı, sonra pwd ile bulunduğun dizini kontrol et.' },
+              { t: 'cat çalıştı ama ozet.txt yok', ok: true, why: 'Mesaj cat ile başlıyor, yani komut çalıştı. Önce dosya adını, sonra pwd ile bulunduğun dizini kontrol et. Bazı araçlar ortaya ne yapmaya çalıştığını da ekler: "ls: cannot open directory \'/root\': Permission denied".' },
               { t: 'ozet.txt var ama okuma yetkin yok', why: 'O zaman son parçada "Permission denied" yazardı.' }] },
-          { id: 'hel-unameh',
+          { id: 'hel-unameh', banner: 'images/yardim.jpg',
             alt: { task: 'id komutunun kısa yardımını göster.', hint: 'Çoğu araçta çalışan uzun seçeneği kullan.', solution: 'id --help',
             why: '--help, -h\'den daha güvenilir bir tahmindir çünkü -h\'nin anlamı araçtan araca değişir.',
             check: c => c.arg('id', '--help'),
-            wrong: c => c.arg('id', '-h') ? 'id de -h\'yi tanımıyor. Uzun seçeneği dene.' : c.used('man') && 'Bu tam kılavuz. Burada kısa yardımı istiyoruz.' },
-            teach: '<p>Bazı araçlar <code>-h</code> ile de kısa yardım verir, örneğin <code>curl -h</code>. Ama bu bir kural değildir, her araç <code>-h</code>\'ye kendi anlamını verir.</p>',
+            wrong: c => helpHint(c, 'id') },
+            teach: '<p>Bazı araçlarda yardımın kısa bir yazımı da vardır: <code>&lt;komut&gt; -h</code>. Örneğin <code>curl -h</code> ile <code>curl --help</code> aynı çıktıyı verir.</p><p>Ama bu bir kural değildir. Her araç <code>-h</code> seçeneğine kendi anlamını verir, bazısı hiç tanımaz.</p>',
             task: 'uname komutunun kısa yardımını göster. Önce -h deneyip ne olduğuna bakabilirsin.',
             hint: 'Hata mesajının ikinci satırı ne yapman gerektiğini söylüyor.', solution: 'uname --help',
             why: 'uname -h\'yi tanımaz ama hata mesajında doğru yolu gösterir. Hata mesajlarını sonuna kadar okumak çoğu zaman aramaktan hızlıdır.',
             check: c => c.arg('uname', '--help'),
-            wrong: c => c.arg('uname', '-h') ? 'uname, -h seçeneğini tanımıyor. Hatanın ikinci satırını oku.' : c.used('man') && 'man de olurdu, ama burada kısa yardımı istiyoruz.' },
-          { id: 'hel-hflag',
+            wrong: c => helpHint(c, 'uname') },
+          { id: 'hel-hflag', banner: 'images/sutunlar.jpg',
             alt: { question: 'Tanımadığın bir araçta -h yazarsan ne olur?', options: [
               { t: 'Araca göre değişir', ok: true, why: 'curl\'de yardım açar, ls\'te boyut biçimini değiştirir, uname\'de hata verir. --help daha güvenli bir başlangıçtır.' },
               { t: 'Her zaman yardım metni açılır', why: 'Yaygın bir alışkanlıktır ama kural değildir. ls -h yardım göstermez.' },
               { t: 'Her zaman hata verir', why: 'Birçok araç -h\'yi tanır, yalnızca anlamı farklıdır.' }] },
-            teach: '<p><code>ls</code> komutunun man sayfasında <code>-h</code> seçeneğine bak. İstersen terminalde <code>ls -lh</code> dene.</p>',
+            teach: '<p><code>ls -l</code> her dosyaya bir satır ayırır. Sütunlar soldan sağa: tür ve izinler, bağlantı sayısı, sahip, grup, boyut, tarih, ad. İlk satırdaki <code>total</code>, listelenenlerin diskte kapladığı yerdir.</p><p>Şimdi <code>ls</code> kılavuzunda <code>-h</code> seçeneğine bak ya da <code>ls -l</code> ile <code>ls -lh</code> çıktılarını karşılaştır.</p>',
             question: 'ls -lh komutundaki -h ne yapar?',
             options: [
               { t: 'Komutun kısa yardım metnini gösterir', why: 'curl\'de öyle, ls\'te değil. ls\'in yardımı --help ile açılır.' },
               { t: 'Gizli (hidden) dosyaları gösterir', why: 'Gizli dosyalar için -a kullanılır.' },
-              { t: 'Boyutları okunur biçimde yazar: 5.0M', ok: true, why: 'human-readable demek. Aynı harf farklı araçlarda farklı anlama gelir, emin değilsen kılavuza bak.' }] },
-          { id: 'hel-apropos',
+              { t: 'Boyutları okunur biçimde yazar: 5.0M', ok: true, why: 'human-readable demek: 5242880 yerine 5.0M. total satırı da böyle yazılır. -l olmadan boyut görünmediği için ls -h tek başına bir şey değiştirmez.' }] },
+          { id: 'hel-apropos', banner: 'images/miknatis.jpg',
             alt: { task: 'Dosya kopyalayan komutun adını unuttun. Man açıklamalarında arayarak bul.', hint: 'Kopyalamanın İngilizcesiyle ara.', solution: 'apropos copy',
             why: 'cp (1): "copy files and directories".',
-            check: c => c.used('apropos', 'man') && c.shows('copy files and directories'),
-            wrong: c => c.used('apropos') && 'Sonuçlarda kopyalama komutu yok. İngilizce fiili dene.' },
-            teach: '<p>Komutun adını bilmiyorsan man işe yaramaz. <code>apropos &lt;kelime&gt;</code> bütün man sayfalarının kısa açıklamalarında arama yapar. Açıklamalar İngilizce olduğu için İngilizce ara.</p>',
+            check: c => c.used('apropos', 'man') && /^cp \(1\)/m.test(c.out),
+            wrong: c => aproposHint(c, 'Sonuçlarda kopyalama komutu yok. İngilizce fiili dene.') },
+            teach: '<p>Komutun adını bilmiyorsan man işe yaramaz. Her man sayfasının tek satırlık bir açıklaması vardır. <code>apropos &lt;kelime&gt;</code> kelimeyi sayfa adlarında ve bu açıklamalarda arar. Açıklamalar İngilizce olduğu için İngilizce ara.</p><p>Birden çok kelime yazarsan herhangi biri geçen sayfalar gelir. <code>-a</code> eklersen yalnızca hepsi geçenler kalır.</p>',
             task: 'Kullanıcı parolasını değiştiren komutun adını bilmiyorsun. apropos ile bul.',
             hint: 'Parolanın İngilizcesiyle ara.', solution: 'apropos password',
-            why: 'passwd (1): "change user password". Aynı aramayı man -k password ile de yapabilirsin.',
-            check: c => c.used('apropos', 'man') && c.shows('change user password'),
-            wrong: c => c.used('apropos') && 'Sonuçlarda parola değiştiren komut yok. Daha doğrudan bir İngilizce kelime dene.' },
+            why: 'passwd (1): "change user password". Aynı aramayı man -k password ile de yapabilirsin. Gerçek sistemde hiçbir arama sonuç vermiyorsa man dizini henüz oluşmamıştır: sudo mandb.',
+            check: c => c.used('apropos', 'man') && /^passwd \(1\)/m.test(c.out),
+            wrong: c => aproposHint(c, 'Sonuçlarda parola değiştiren komut yok. Daha doğrudan bir İngilizce kelime dene.') },
           { id: 'hel-section',
             alt: { task: 'crontab adında hem bir komut hem bir dosya biçimi var. Dosya biçimini anlatan sayfayı aç.', hint: 'Dosya biçimlerinin bölüm numarası 5.', solution: 'man 5 crontab',
             why: 'man crontab 1. bölümü, yani komutu açardı. Numara hangisini istediğini belirtir.',

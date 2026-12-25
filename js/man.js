@@ -11,11 +11,12 @@
     whoami: { sec: 1, desc: 'print effective user name', syn: 'whoami [OPTION]...', long: 'Print the user name associated with the current effective user ID.\nSame as id -un.', opts: [] },
     id: { sec: 1, desc: 'print real and effective user and group IDs', syn: 'id [OPTION]... [USER]', long: 'Print user and group information for the current user.', opts: [['-g, --group', 'print only the effective group ID'], ['-G, --groups', 'print all group IDs'], ['-n, --name', 'print a name instead of a number, for -ugG'], ['-u, --user', 'print only the effective user ID']] },
     groups: { sec: 1, desc: 'print the groups a user is in', syn: 'groups', long: 'Print group memberships for the current user.', opts: [] },
-    hostname: { sec: 1, desc: "show or set the system's host name", syn: 'hostname [OPTION]', long: 'With no option, print the name of the system.', opts: [['-I, --all-ip-addresses', 'all addresses for the host']] },
+    hostname: { sec: 1, shortHelp: true, desc: "show or set the system's host name", syn: 'hostname [OPTION]', long: 'With no option, print the name of the system.', opts: [['-I, --all-ip-addresses', 'all addresses for the host']] },
     uname: { sec: 1, desc: 'print system information', syn: 'uname [OPTION]...', long: 'Print certain system information. With no OPTION, same as -s.',
       opts: [['-a, --all', 'print all information'], ['-s, --kernel-name', 'print the kernel name'], ['-n, --nodename', 'print the network node hostname'], ['-r, --kernel-release', 'print the kernel release'], ['-v, --kernel-version', 'print the kernel version'], ['-m, --machine', 'print the machine hardware name'], ['-o, --operating-system', 'print the operating system']] },
-    man: { sec: 1, desc: 'an interface to the system reference manuals', syn: 'man [SECTION] PAGE\nman -k KEYWORD', long: 'Display the manual page named PAGE.\n\nSections:\n  1  Executable programs or shell commands\n  5  File formats and conventions, e.g. /etc/passwd\n  8  System administration commands (usually only for root)', opts: [['-k, --apropos', 'search the short descriptions; same as apropos']] },
-    apropos: { sec: 1, desc: 'search the manual page names and descriptions', syn: 'apropos KEYWORD...', long: 'Each manual page has a short description. apropos searches the descriptions for KEYWORD.', opts: [] },
+    man: { sec: 1, desc: 'an interface to the system reference manuals', syn: 'man [SECTION] PAGE\nman -k KEYWORD', long: 'Display the manual page named PAGE.\n\nSections:\n  1  Executable programs or shell commands\n  5  File formats and conventions, e.g. /etc/passwd\n  8  System administration commands (usually only for root)', opts: [['-f, --whatis', 'display the short description of a page; same as whatis'], ['-k, --apropos', 'search the short descriptions; same as apropos']] },
+    apropos: { sec: 1, desc: 'search the manual page names and descriptions', syn: 'apropos [OPTION...] KEYWORD...', long: 'Each manual page has a short description. apropos searches the names and descriptions for KEYWORD.', opts: [['-a, --and', 'require all keywords to match'], ['-e, --exact', 'search each keyword for exact match'], ['-s, --sections=LIST', 'search only these sections (colon-separated)']] },
+    whatis: { sec: 1, desc: 'display one-line manual page descriptions', syn: 'whatis NAME...', long: 'Print the short description of the manual pages with this NAME. Same as man -f.', opts: [] },
     env: { sec: 1, desc: 'run a program in a modified environment', syn: 'env [OPTION]... [COMMAND]', long: 'With no COMMAND, print the resulting environment.', opts: [] },
     printenv: { sec: 1, desc: 'print all or part of environment', syn: 'printenv [VARIABLE]...', long: 'Print the values of the specified environment VARIABLE(s), or all of them.', opts: [] },
     ps: { sec: 1, desc: 'report a snapshot of the current processes', syn: 'ps [options]', long: 'By default, ps selects processes of the current user on the current terminal.', opts: [['aux', 'see every process, BSD syntax'], ['-e', 'select all processes'], ['-f', 'do full-format listing'], ['-ef', 'see every process, standard syntax']] },
@@ -28,7 +29,7 @@
     lsusb: { sec: 8, shortHelp: true, desc: 'list USB devices', syn: 'lsusb', long: 'Display information about USB buses and the devices connected to them.', opts: [] },
     lspci: { sec: 8, desc: 'list all PCI devices', syn: 'lspci', long: 'Display information about PCI buses and the devices connected to them.', opts: [] },
     lsof: { sec: 8, shortHelp: true, desc: 'list open files', syn: 'lsof [options]', long: 'List information about files opened by processes.', opts: [['-i', 'select network files'], ['-n', 'do not convert addresses to host names'], ['-P', 'do not convert port numbers to port names']] },
-    grep: { sec: 1, desc: 'print lines that match patterns', syn: 'grep [OPTION]... PATTERN [FILE]...', long: 'Search for PATTERN in each FILE, or in standard input.', opts: [['-E', 'PATTERN is an extended regular expression'], ['-i, --ignore-case', 'ignore case distinctions'], ['-v, --invert-match', 'select non-matching lines'], ['-n, --line-number', 'print line number with output lines'], ['-c, --count', 'print only a count of matching lines']] },
+    grep: { sec: 1, desc: 'print lines that match patterns', syn: 'grep [OPTION]... PATTERN [FILE]...', long: 'Search for PATTERN in each FILE, or in standard input.', opts: [['-E', 'PATTERN is an extended regular expression'], ['-h, --no-filename', 'suppress the file name prefix on output'], ['-i, --ignore-case', 'ignore case distinctions'], ['-v, --invert-match', 'select non-matching lines'], ['-n, --line-number', 'print line number with output lines'], ['-c, --count', 'print only a count of matching lines']] },
     head: { sec: 1, desc: 'output the first part of files', syn: 'head [OPTION]... [FILE]...', long: 'Print the first 10 lines of each FILE.', opts: [['-n NUM', 'print the first NUM lines']] },
     tail: { sec: 1, desc: 'output the last part of files', syn: 'tail [OPTION]... [FILE]...', long: 'Print the last 10 lines of each FILE.', opts: [['-n NUM', 'print the last NUM lines']] },
     sort: { sec: 1, desc: 'sort lines of text files', syn: 'sort [OPTION]... [FILE]...', long: 'Write sorted concatenation of all FILE(s) to standard output.', opts: [['-r, --reverse', 'reverse the result']] },
@@ -85,9 +86,11 @@
     const m = MAN[name];
     return `Usage: ${m.syn.split('\n').join('\n   or: ')}\n${m.long}\n` + (m.opts.length ? '\n' + m.opts.map(o => `  ${o[0].padEnd(27)} ${o[1]}`).join('\n') + '\n' : '');
   }
-  function apropos(words) {
+  // and: bütün kelimeler geçmeli, exact: tam kelime, sections: yalnızca bu bölümler, name: açıklamaya bakma (whatis)
+  function apropos(words, { and, exact, sections, name } = {}) {
+    const rx = words.map(w => { if (name) return x => x.toLowerCase() === w.toLowerCase(); let r; try { r = new RegExp(exact ? `\\b(?:${w})\\b` : w, 'i'); } catch (e) { return x => x.toLowerCase().includes(w.toLowerCase()); } return x => r.test(x); });
     const all = Object.entries(MAN).filter(([, m]) => !m.builtin).map(([n, m]) => [n, m.sec, m.desc]).concat(EXTRA);
-    return all.filter(([n, , d]) => words.some(w => (n + ' ' + d).toLowerCase().includes(w.toLowerCase())))
+    return all.filter(([n, s, d]) => (!sections || sections.includes(String(s))) && rx[and ? 'every' : 'some'](t => t(n) || (!name && t(d))))
       .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1])
       .map(([n, s, d]) => `${`${n} (${s})`.padEnd(20)} - ${d}`).join('\n');
   }

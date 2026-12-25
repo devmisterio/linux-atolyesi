@@ -1112,6 +1112,86 @@
         }).join('');
       return k.cut(rect(0, 0, 1520, 330, 0, 0), '-zemin') + type(130, 'ls', .6, .2, 0) + type(182, 'ls -?', 4.2, .18, ENTER + .3) + balloons;
     }),
+    // Hata mesajının üç parçası ipteki üç çarşafta soldan sağa okunur. İlk mesajı bash, ikincisini çalışan komut verir; sorudaki mesaj burada geçmez.
+    hata: scene('hata', 1520, 330, k => {
+      const { poly, rect } = k, DARK = '#24242a', SOFT = '#6a665c', S = 30;
+      const mid = (x, y, t, size, c, w = 400) => label(x, y, size, c, t, `text-anchor="middle" font-weight="${w}"`);
+      // [orta x, altı boyanacak alan, çarşafın dış çizgisi]; çarşaf ipin altından (y 72) sallanır
+      const SHEETS = [
+        [381, '279,72 484,72 484,304 276,304', '287,72 287,185 282,291 300,290 340,297 385,300 430,296 477,298 476,185 480,72', 'kim söylüyor'],
+        [670, '530,72 810,72 810,313 530,313', '536,72 538,180 536,301 580,301 640,306 680,309 730,305 765,301 805,302 802,185 804,72', 'neyle ilgili'],
+        [1050, '855,72 1240,72 1245,306 858,306', '861,72 865,185 865,300 920,298 1000,302 1060,302 1120,295 1160,291 1239,289 1232,170 1234,72', 'sorun ne']
+      ];
+      const MSGS = [[.6, 5.1, ['bash:', 'merhaba:', 'command not found'], 'komut hiç çalışmadı'], [5.4, 9.8, ['grep:', 'Belgeler:', 'Is a directory'], 'grep çalıştı, işi yapamadı']];
+      return k.cut(SHEETS.map(s => poly(s[1])).join(''), '-zemin') + SHEETS.map(([x, , shape, part], i) => {
+        const text = MSGS.map(([from, end, words, sum]) => {
+          const at = from + i * .9, w = words[i].length * S * .6 + 20;
+          return k.show([[at, at + .9]], `<g fill="#f0d271">${rect(x - w / 2, 121, w, 42, 0, 3)}</g>`) + k.show([[at, end]], mid(x, 152, words[i], S, DARK, 700) + mid(x, 194, part, 20, SOFT)) +
+            (i === 2 ? k.show([[at + .9, end]], mid(x, 248, sum, 21, DARK, 700)) : '');
+        }).join('');
+        const at = (a, y) => `transform-origin:${x}px 72px;transform:skewX(${a}deg) scaleY(${y});animation-timing-function:ease-in-out`;
+        return k.loop([[0, at(-.9, 1)], [2.5, at(1.1, .985)], [5, at(-.9, 1)]], k.cut(poly(shape)) + text, 'g', '', { p: 5, d: [0, .7, 1.4][i] });
+      }).join('') + k.cut(rect(270, 50, 980, 26, 0, 0));
+    }),
+    // Üç asansörde aynı düğme, üç farklı sonuç: -h curl'de yardım açar, ls'te başka iş yapar, uname tanımaz. Doğru seçenek burada yazılmaz.
+    yardim: scene('yardim', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', SOFT = '#6a665c', END = 9.4;
+      const mid = (x, y, t, size, c, w = 400) => label(x, y, size, c, t, `text-anchor="middle" font-weight="${w}"`);
+      // [kapı aralığının solu, sağı, kapıların birleştiği x, düğme x, basılma anı, komut, sonuç, içerik]
+      return [
+        [277, 490, 382, 522, 1.1, 'curl -h', 'yardım açıldı', x => mid(x, 124, 'Usage: curl', 18, DARK, 700) + mid(x, 150, '[options...] &lt;url&gt;', 17, DARK) +
+          `<g fill="#b9b196">${[172, 192, 212, 232].map((y, i) => rect(x - 86, y, 34, 7) + rect(x - 40, y, [120, 96, 126, 84][i], 7)).join('')}</g>`],
+        [655, 865, 759, 901, 3.7, 'ls -h', 'yardım değil, liste', x => ['Belgeler', 'notlar.txt', 'rapor.txt', 'yedek.tar'].map((t, i) => mid(x, 130 + i * 30, t, 18, DARK, 700)).join('')],
+        [1029, 1243, 1137, 1280, 6.3, 'uname -h', '', null]
+      ].map(([l, r, x, bx, at, cmd, sum, inside]) => {
+        const box = k.clip(rect(l, 87, r - l, 226, 0, 0)), half = (a, b) => k.cut(rect(a, 87, b - a, 226, 0, 0)), ease = 'animation-timing-function:ease-in-out';
+        const slide = (body, dx) => k.loop([[0, `transform:translateX(0);${ease}`], [at + .25, `transform:translateX(0);${ease}`], [at + 1.15, `transform:translateX(${dx}px);${ease}`], [END, `transform:translateX(${dx}px);${ease}`], [CYCLE, 'transform:translateX(0)']], body);
+        const shake = [0, 3, -3, 2, -2, 0].map((dx, i) => [at + .25 + i * .09, `transform:translateX(${dx}px)`]);
+        const door = inside
+          ? `<g clip-path="${box}"><rect x="${l}" y="87" width="${r - l}" height="226" fill="#f1e8cb"/>${inside(x)}${mid(x, 288, sum, 17, SOFT, 700)}${slide(half(l, x), l - x - 2)}${slide(half(x, r), r - x + 2)}</g>`
+          : `<g clip-path="${box}">${k.loop([[0, 'transform:translateX(0)'], ...shake, [CYCLE, 'transform:translateX(0)']], half(l, r))}</g>` +
+            k.show([[at + .8, END]], `<g transform="rotate(-2 ${x} 190)"><g fill="#f0d271" stroke="${DARK}" stroke-width="2">${rect(x - 94, 140, 188, 104, 0, 2)}</g>${mid(x, 178, 'invalid option', 19, DARK, 700)}${mid(x, 202, "-- 'h'", 19, DARK, 700)}${mid(x, 230, '-h tanınmadı', 16, SOFT, 700)}</g>`);
+        return door + k.show([[at - .6, END]], mid((l + r) / 2 - 2, 45, cmd, 25, DARK, 700)) + k.show([[at, at + .5]], `<g fill="#fff3b0" stroke="${DARK}" stroke-width="1.500">${disc(bx, 202, 7)}</g>`);
+      }).join('');
+    }),
+    // ls -l satırının yedi sütunu yedi vagondur. -h eklenince hangisinin değiştiği sorunun cevabı olduğu için gösterilmez, yalnızca sorulur.
+    sutunlar: scene('sutunlar', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', LIGHT = '#e4e1d4', END = 9.6, ASK = 6.4, S = 28, X = 247, CH = S * .6;
+      const mid = (x, y, t, size, c, w = 700) => label(x, y, size, c, t, `text-anchor="middle" font-weight="${w}"`);
+      const cars = [['-rw-r--r--', 'tür ve izinler'], ['1', 'bağlantı sayısı'], ['ogrenci', 'sahip'], ['ogrenci', 'grup'], ['5242880', 'boyut'], ['Sep 30 23:00', 'tarih'], ['yedek.tar', 'ad']].map(([v, name], i) => {
+        const x = 321 + i * 179.3, at = 1.5 + i * .55;
+        const wheels = [x - 47, x + 47].map(cx => k.move('s-turn', 0, 2.5, [cx, 174.5], k.cut(disc(cx, 174.5, 10)), { a: '-360deg' }, EVER)).join('');
+        return wheels + k.show([[at, at + .55]], `<g fill="#f0d271">${rect(x - 72, 107, 144, 46, 0, 0)}</g>`) + k.show([[at, END]], mid(x, 137, v, 19, DARK) + mid(x, 226, name, 18, LIGHT, 400));
+      }).join('');
+      const cmd = k.show([[0, END]], label(X, 56, S, YEL, '$')) + [...'ls -l'].map((c, i) => c === ' ' ? '' : k.show([[.5 + i * .14, END]], label(X + (i + 2) * CH, 56, S, LIGHT, c, 'font-weight="700"'))).join('') +
+        k.show([[ASK, END]], label(X + 7 * CH, 56, S, YEL, 'h', 'font-weight="700"') + label(X + 11 * CH, 55, 21, LIGHT, 'hangi vagon değişir?')) +
+        k.show([[ASK, END]], mid(859, 290, 'Terminalde dene ve satırları karşılaştır.', 19, YEL, 400));
+      // Duman bacadan sağa savrulur, altta traversler kayar: tren sola gidiyor
+      const smoke = [0, 1.25, 2.5, 3.75].map(d => k.loop([[0, 'transform-origin:90px 84px;transform:translate(0,0) scale(.4);opacity:0'], [.6, 'transform-origin:90px 84px;transform:translate(10px,-14px) scale(.7);opacity:.4'], [5, 'transform-origin:90px 84px;transform:translate(120px,-52px) scale(1.7);opacity:0']], `<g fill="#a8a498">${disc(90, 84, 11)}</g>`, 'g', '', { p: 5, d })).join('');
+      const ties = k.loop([[0, 'stroke-dashoffset:0'], [2.5, 'stroke-dashoffset:-120']], '', 'path', 'd="M0 197.500H1520" stroke="#2b2b30" stroke-width="6" stroke-dasharray="16 24"', { p: 2.5 });
+      return ties + smoke + cars + cmd;
+    }),
+    // apropos bir mıknatıstır: aranan kelime açıklamasında geçen sandıkları çeker, diğerleri yerinde kalır. Kelime görevdekilerden farklıdır.
+    miknatis: scene('miknatis', 1520, 330, k => {
+      const { rect, poly } = k, DARK = '#24242a', S = 22, CH = S * .6, X = 24, END = 9.4, EASE = 'animation-timing-function:ease-in-out';
+      const mid = (x, y, t, size, c, w = 400) => label(x, y, size, c, t, `text-anchor="middle" font-weight="${w}"`);
+      const key = t => t.replace('process', '<tspan font-weight="700" text-decoration="underline">process</tspan>');
+      const CRATES = [[347, 'date', ['print or set the', 'system date and time']], [623, 'ps', ['report a snapshot of', 'the current processes'], 3.5], [899, 'uname', ['print system', 'information']], [1175, 'kill', ['send a signal', 'to a process'], 6.8]];
+      const crates = CRATES.map(([x, name, desc, at]) => {
+        const text = mid(x, 238, name, 21, DARK, 700) + desc.map((t, i) => mid(x, 263 + i * 21, at ? key(t) : t, 14.5, DARK)).join('');
+        if (!at) return text;
+        const y = v => `transform:translateY(${v}px);${EASE}`;
+        return k.cut(rect(x - 125, 200, 250, 107.5, 0, 0), '-zemin') + k.loop([[0, y(0)], [at, y(0)], [at + .5, y(-46)], [at + 1.1, y(-46)], [at + 1.6, y(0)], [CYCLE, y(0)]],
+          k.cut(rect(x - 121, 203, 242, 105, 0, 0)) + k.show([[at, END]], `<g fill="#f0d271">${rect(x - 105, 215, 211, 81, 0, 0)}</g>`) + text);
+      }).join('');
+      const half = [[0, 12], [20, 12], [25, 18], [25, 26], [19, 30], [19, 39], [12, 41], [6, 53], [4, 54], [4, 98], [6, 100], [12, 122], [21, 124], [40, 131], [41, 143], [44, 148], [42, 153], [24, 158], [0, 159]];
+      const dx = v => `transform:translateX(${v}px);${EASE}`;
+      const tag = k.show([[2.3, END]], `<g fill="#f3ecd6" stroke="${DARK}" stroke-width="1.500">${rect(299, 66, 94, 28, 0, 3)}</g>` + mid(346, 86, 'process', 19, DARK, 700));
+      const magnet = k.cut(poly('300,8 392,8 392,160 300,160'), '-zemin') + k.loop([[0, dx(0)], [2.7, dx(0)], [3.4, dx(277)], [5, dx(277)], [5.6, dx(553)], [6, dx(553)], [6.7, dx(829)], [8.4, dx(829)], [CYCLE, dx(0)]],
+        k.cut(poly(half.concat(half.map(([a, b]) => [-a, b]).reverse()).map(([a, b]) => `${346 + a},${b}`).join(' '))) + tag);
+      const cmd = k.show([[0, END]], label(X, 112, S, '#6b5a2a', '$')) + [...'apropos process'].map((c, i) => c === ' ' ? '' : k.show([[.4 + i * .11, END]], label(X + (i + 2) * CH, 112, S, DARK, c, 'font-weight="700"'))).join('');
+      return crates + magnet + cmd;
+    }),
     // Komut geçmişi arşivi: oturumun satırları önce klipslikte (bellekte) durur, exit ile dosyanın kartlarına geçer
     history: scene('history', 1520, 330, k => {
       const { rect } = k, DARK = '#24242a', CARD = '#f6efdc', END = 9.6, S = 21, CH = S * .6, OUT = 5.4;

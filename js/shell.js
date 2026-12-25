@@ -440,11 +440,20 @@
   /* ---------- Komutlar ---------- */
   const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
   const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
-  const human = b => b < 1024 ? String(b) : b < 1048576 ? (b / 1024 < 10 ? (b / 1024).toFixed(1) : Math.ceil(b / 1024)) + 'K' : (b / 1048576 < 10 ? (b / 1048576).toFixed(1) : Math.ceil(b / 1048576)) + 'M';
+  // GNU ls gibi hep yukarı yuvarlar: 5140K -> 5.1M
+  const human = b => { let u = 0; while (b >= 1024 && u < 4) { b /= 1024; u++; } return !u ? String(b) : (b <= 9.9 ? (Math.ceil(b * 10) / 10).toFixed(1) : Math.ceil(b)) + ' KMGT'[u]; };
   const perms = n => (n.dir ? 'd' : '-') + [6, 3, 0].map(s => 'rwx'.split('').map((c, i) => (n.mode >> s) & (4 >> i) ? c : '-').join('')).join('').replace(/.$/, c => n.mode & 0o1000 ? 't' : c);
   const when = t => { const d = new Date(t); return `${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const lines = t => { const a = t.split('\n'); if (a[a.length - 1] === '') a.pop(); return a; };
-  const inputs = (sh, name, files, stdin) => files.length ? files.map(f => f === '-' ? stdin || '' : sh.read(name, f)) : stdin !== null ? [stdin] : (() => { throw new ShellError(`${name}: bir dosya adı ver veya pipe (|) ile girdi gönder. (Simülasyon klavyeden girdi beklemez.)`); })();
+  // head, tail ve sort dosyayı açamayınca ne yapmaya çalıştıklarını da yazar
+  const readAs = (sh, name, p) => {
+    try { return sh.read(name, p); } catch (e) {
+      const msg = e instanceof ShellError && e.message.startsWith(`${name}: ${p}: `) ? e.message.slice(name.length + p.length + 4) : null, dir = msg === 'Is a directory';
+      if (!msg || !['head', 'tail', 'sort'].includes(name)) throw e;
+      throw new ShellError(name === 'sort' ? `sort: ${dir ? 'read failed' : 'cannot read'}: ${p}: ${msg}` : `${name}: ${dir ? `error reading '${p}'` : `cannot open '${p}' for reading`}: ${msg}`);
+    }
+  };
+  const inputs = (sh, name, files, stdin) => files.length ? files.map(f => f === '-' ? stdin || '' : readAs(sh, name, f)) : stdin !== null ? [stdin] : (() => { throw new ShellError(`${name}: bir dosya adı ver veya pipe (|) ile girdi gönder. (Simülasyon klavyeden girdi beklemez.)`); })();
   const procs = sh => {
     const l = [...sh.m.procs, proc(sh.m.user.name, 1311, 'pts/0', '-bash', '0.0', '0.5')];
     sh.sessions.slice(1).forEach((s, i) => l.push(proc(s.user, 1402 + i, 'pts/0', s.login ? '-bash' : 'bash', '0.0', '0.5')));
@@ -502,7 +511,7 @@
         let es = Object.entries(n.kids).filter(([k]) => f.has('a') || f.has('A') || k[0] !== '.');
         const kids = order(es.slice());
         if (f.has('a')) es = [['.', n], ['..', sh.fs], ...es];
-        out += (title ? `${out ? '\n' : ''}${label}:\n` : '') + (f.has('l') ? `total ${es.reduce((t, e) => t + Math.ceil(size(e[1]) / 4096) * 4, 0)}\n` : '') + show(order(es));
+        out += (title ? `${out ? '\n' : ''}${label}:\n` : '') + (f.has('l') ? `total ${(n => f.has('h') ? human(n * 1024) : n)(es.reduce((t, e) => t + Math.ceil(size(e[1]) / 4096) * 4, 0))}\n` : '') + show(order(es));
         if (f.has('R')) kids.filter(e => e[1].dir).forEach(([k, c]) => dir(label.replace(/\/$/, '') + '/' + k, c, true));
       };
       const files = [], dirs = [];
@@ -514,6 +523,7 @@
       return { out, err, code: err ? 2 : 0 };
     },
     cd(sh, args) {
+      if (/^-[^-LPe@]/.test(args[0] || '')) throw new ShellError(`bash: cd: ${args[0].slice(0, 2)}: invalid option\ncd: usage: cd [-L|[-P [-e]] [-@]] [dir]`);
       if (args.length > 1) throw new ShellError('bash: cd: too many arguments');
       let p = args[0] ?? sh.s.home, out = '';
       if (p === '-') { if (!sh.s.prev) throw new ShellError('bash: cd: OLDPWD not set'); p = sh.s.prev; out = p + '\n'; }
@@ -533,7 +543,11 @@
       return { out, err, code: err ? 1 : 0 };
     },
     echo: (sh, args) => args[0] === '-n' ? args.slice(1).join(' ') : args.join(' ') + '\n',
-    whoami: sh => sh.user + '\n',
+    whoami(sh, args) {
+      const { rest } = opts('whoami', args, '', {});
+      if (rest.length) throw new ShellError(`whoami: extra operand '${rest[0]}'\nTry 'whoami --help' for more information.`);
+      return sh.user + '\n';
+    },
     id(sh, args) {
       const { f, rest } = opts('id', args, 'gGnu', { group: 'g', groups: 'G', name: 'n', user: 'u' });
       const u = rest[0] || sh.user;
@@ -559,6 +573,7 @@
     },
     man(sh, args, { tty, res }) {
       if (args[0] === '-k' || args[0] === '--apropos') return commands.apropos(sh, args.slice(1));
+      if (args[0] === '-f' || args[0] === '--whatis') return commands.whatis(sh, args.slice(1));
       const sec = /^[1-8]$/.test(args[0]) && args[1] ? +args[0] : null, name = sec ? args[1] : args[0];
       if (!name) throw new ShellError("What manual page do you want?\nFor example, try 'man man'.");
       const p = page(name, sec);
@@ -567,10 +582,24 @@
       return p.text + '\n';
     },
     apropos(sh, args) {
-      if (!args.length) throw new ShellError('apropos what?');
-      const t = apropos(args);
-      if (!t) throw Object.assign(new ShellError(`${args.join(' ')}: nothing appropriate.`), { code: 16 });
+      let sections = null; const left = [];
+      for (let i = 0; i < args.length; i++) {
+        const m = /^(?:-s|--sections?=)(.+)$/.exec(args[i]);
+        if (m) sections = m[1].split(/[:,]/);
+        else if (args[i] === '-s') { if (!args[i + 1]) throw new ShellError("apropos: option requires an argument -- 's'\nTry 'apropos --help' for more information."); sections = args[++i].split(/[:,]/); }
+        else left.push(args[i]);
+      }
+      const { f, rest } = opts('apropos', left, 'ae', { and: 'a', exact: 'e' });
+      if (!rest.length) throw new ShellError('apropos what?');
+      const t = apropos(rest, { and: f.has('a'), exact: f.has('e'), sections });
+      if (!t) throw Object.assign(new ShellError(rest.map(w => `${w}: nothing appropriate.`).join('\n')), { code: 16 });
       return t + '\n';
+    },
+    whatis(sh, args) {
+      const { rest } = opts('whatis', args, '', {});
+      if (!rest.length) throw new ShellError('whatis what?');
+      const miss = rest.filter(w => !apropos([w], { name: true })), t = apropos(rest, { name: true });
+      return { out: t ? t + '\n' : '', err: miss.map(w => `${w}: nothing appropriate.\n`).join(''), code: miss.length ? 16 : 0 };
     },
     env(sh, args) {
       if (args.length) throw new ShellError('Simülasyon: env burada yalnızca değişkenleri listeler.');
@@ -634,12 +663,12 @@
       return `COMMAND    PID USER     FD   TYPE NAME\nbash      1311 ${sh.m.user.name.padEnd(8)} cwd  DIR  ${sh.cwd}\nbash      1311 ${sh.m.user.name.padEnd(8)} txt  REG  /usr/bin/bash\nbash      1311 ${sh.m.user.name.padEnd(8)} 0u   CHR  /dev/pts/0\n`;
     },
     grep(sh, args, { stdin }) {
-      const { f, rest } = opts('grep', args, 'ivncE', { 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
+      const { f, rest } = opts('grep', args, 'ivncEh', { 'no-filename': 'h', 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
       if (!rest.length) throw new ShellError("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.");
       let re; try { re = new RegExp(grepPattern(rest[0], f.has('E')), f.has('i') ? 'i' : ''); } catch (e) { throw e instanceof ShellError ? e : new ShellError('grep: Invalid regular expression'); }
       const files = rest.slice(1); let hits = 0, out = '';
       inputs(sh, 'grep', files, stdin).forEach((t, k) => {
-        const pre = files.length > 1 ? files[k] + ':' : '', m = lines(t).map((l, i) => [l, i + 1]).filter(([l]) => re.test(l) !== f.has('v'));
+        const pre = files.length > 1 && !f.has('h') ? files[k] + ':' : '', m = lines(t).map((l, i) => [l, i + 1]).filter(([l]) => re.test(l) !== f.has('v'));
         hits += m.length; out += f.has('c') ? `${pre}${m.length}\n` : m.map(([l, i]) => `${pre}${f.has('n') ? i + ':' : ''}${l}\n`).join('');
       });
       return { out, code: hits ? 0 : 1 };
