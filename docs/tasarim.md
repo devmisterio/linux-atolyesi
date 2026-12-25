@@ -3,7 +3,12 @@
 **Durum:** onaylandı, 2026-12-24
 
 ## Amaç
-HTB Academy "Linux Fundamentals" modülünde görülen konuları komut yazarak pekiştirmek. İlk sürüm 1. ve 2. bölümü kapsar, 3-8 menüde "yakında" görünür.
+Network veya güvenlik alanında çalışacak birini pratik Linux kullanımına hazırlamak. HTB Academy "Linux Fundamentals" modülündeki konular burada Türkçe olarak, komut yazarak çalışılır ve tekrar edilir. İlk sürüm 1. ve 2. bölümü kapsar, 3-8 menüde "yakında" görünür.
+
+## İçerik seçimi
+- Konu listesi için HTB sayfaları kaynak alınır. Metin kopyalanmaz, konu kendi cümlelerimizle ve görevle anlatılır.
+- Ölçü: bu bilgi bir sunucuyu yönetirken veya incelerken işe yarıyor mu? Yaramıyorsa alınmaz (tarih, uzun listeler).
+- HTB'de geçmeyen ama işte gereken komutlar eklenebilir.
 
 ## Kapsam dışı
 Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cevaplarını vermek, hesap veya sunucu.
@@ -22,7 +27,7 @@ Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cev
 - İlerleme tarayıcının localStorage alanında tutulur.
 
 ## Görünüm
-Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler`, `kokler`, `distrolar`, `aile` ve `destek` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
+Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler`, `dizinler-2`, `terminal`, `kabuklar`, `neden-shell`, `tmux`, `shell-son`, `kokler`, `distrolar`, `aile` ve `destek` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
 
 ## Dosyalar
 | Dosya | Görevi |
@@ -61,6 +66,6 @@ Quiz adımı: `{ id, teach, question, options: [{ t: 'Şık', ok: true, why: 'A�
 - **Simge:** Büyük görsel gerekmeyen yerde `LAB.icon('sunucu')` gibi küçük bir simge yeter. Simgeler `js/scenes.js` sonundadır.
 - **Alternatif soru:** adıma `alt: { question, options }` eklenir. Terminal adımının alternatifi başka bir görev de olabilir: `alt: { task, hint, solution, why, check }`. Tekrarda önce bu gelir, sonraki tekrarlarda asıl soruyla dönüşümlü sorulur. Tekrarda anlatım kapalı gelir.
 - **Çıktı okuma:** quiz adımına veya alternatife `output: '...'` eklenir, sorunun üstünde komut çıktısı olarak görünür.
-- **Eşleştirme:** `{ id, question, pairs: [['sol', 'sağ']], why }`
-- **Sıralama:** `{ id, question, order: ['ilk', 'ikinci'], orderHint: 'Yanlışta gösterilir', why }`
+- **Eşleştirme:** `{ id, question, pairs: [['sol', 'sağ']], why }` Sürükle bırak ile çözülür.
+- **Sıralama:** `{ id, question, order: ['ilk', 'ikinci'], orderHint: 'Yanlışta gösterilir', why }` Sürükle bırak ile çözülür.
 - **Pekiştirme:** ders sonundaki anlatımsız adımlara `practice: true` eklenir. Terminal görevi theory dersinde de kullanılabilir.

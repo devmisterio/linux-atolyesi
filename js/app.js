@@ -162,36 +162,112 @@
     const row = el('div', 'row'); row.append(nextButton(true)); card.append(row); row.scrollIntoView({ block: 'nearest' });
   }
 
+  // Fare ve dokunmayla sürükleme. on.move(x, y) sürüklerken, on.drop(x, y) bırakınca çağrılır; iptalde x tanımsızdır.
+  function draggable(node, on) {
+    let from = null, x = 0, y = 0, live = false, raf = 0;
+    const box = $('#lesson');
+    const tick = () => {
+      const r = box.getBoundingClientRect(), d = y < r.top + 45 ? -7 : y > r.bottom - 45 ? 7 : 0;
+      if (d) { box.scrollTop += d; on.move(x, y); }
+      raf = requestAnimationFrame(tick);
+    };
+    const end = ok => {
+      if (!from) return;
+      from = null; cancelAnimationFrame(raf);
+      if (!live) return;
+      live = false; node.classList.remove('drag'); node.wasDragged = true; setTimeout(() => { node.wasDragged = false; });
+      if (ok) on.drop(x, y); else on.drop();
+    };
+    node.classList.add('grab');
+    node.addEventListener('pointerdown', e => { if (e.button || !e.isPrimary || node.disabled) return; from = [e.clientX, e.clientY]; node.setPointerCapture(e.pointerId); });
+    node.addEventListener('pointermove', e => {
+      if (!from) return;
+      x = e.clientX; y = e.clientY;
+      if (!live) {
+        if (Math.hypot(x - from[0], y - from[1]) < 5) return;
+        live = true; on.start(...from); node.classList.add('drag'); raf = requestAnimationFrame(tick);
+      }
+      on.move(x, y);
+    });
+    node.addEventListener('pointerup', () => end(true));
+    ['pointercancel', 'lostpointercapture'].forEach(t => node.addEventListener(t, () => end(false)));
+  }
+  // Yer değiştiren öğeyi eski yerinden yenisine kaydırır.
+  const glide = (node, dx, dy) => { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); };
+
   function renderMatch(card, st) {
-    card.append(el('p', 'ask', st.question), el('p', 'hint', 'Soldan birini seç, sonra sağdan karşılığını tıkla.'));
+    card.append(el('p', 'ask', st.question), el('p', 'hint', 'Soldakileri sürükleyip sağdaki karşılığının üzerine bırak.'));
     const grid = el('div', 'match'), L = el('div', 'opts'), R = el('div', 'opts'); let cur = null, left = st.pairs.length;
+    // Klavyeyle de çözülebilsin diye seçip Enter'a basmak da çalışır.
     const pick = b => { cur = b; L.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
-    shuffle(st.pairs).forEach(p => { const b = btn(p[0], 'opt key', () => pick(b)); b.pair = p; L.append(b); });
+    const place = (k, b) => {
+      const p = b.pair;
+      if (k.pair !== p) { slip(st); feedback(card, 'bad', `Bu açıklama ${k.pair[0]} için uymuyor. ${p[0]} için doğru olurdu.`); return false; }
+      b.prepend(el('b', '', p[0] + ' ')); [b, k].forEach(x => { x.classList.add('good'); x.disabled = true; });
+      feedback(card, '', ''); pick(null);
+      if (!--left) finish(card, st, st.why);
+      return true;
+    };
+    shuffle(st.pairs).forEach(p => {
+      const b = btn(p[0], 'opt key', () => { if (!b.wasDragged) pick(b); }); b.pair = p; L.append(b);
+      let gx = 0, gy = 0, dx = 0, dy = 0, over = null;
+      const aim = t => { if (over) over.classList.remove('over'); over = t; if (t) t.classList.add('over'); };
+      draggable(b, {
+        start(x, y) { const r = b.getBoundingClientRect(); gx = x - r.left; gy = y - r.top; dx = dy = 0; pick(null); feedback(card, '', ''); },
+        move(x, y) {
+          const r = b.getBoundingClientRect(); dx += x - gx - r.left; dy += y - gy - r.top;
+          b.style.transform = `translate(${dx}px, ${dy}px)`;
+          const t = document.elementFromPoint(x, y), o = t && t.closest('.opt');
+          aim(o && R.contains(o) && !o.disabled ? o : null);
+        },
+        drop(x) { const t = over; aim(null); b.style.transform = ''; if (x === undefined || !t || !place(b, t)) glide(b, dx, dy); }
+      });
+    });
     shuffle(st.pairs).forEach(p => {
       const b = btn(p[1], 'opt', () => {
-        if (cur.pair !== p) { slip(st); feedback(card, 'bad', `Bu açıklama ${cur.pair[0]} için uymuyor. ${p[0]} için doğru olurdu.`); return; }
-        b.prepend(el('b', '', p[0] + ' ')); [b, cur].forEach(x => { x.classList.add('good'); x.disabled = true; });
-        feedback(card, '', ''); left--;
-        const nx = L.querySelector('button:not(:disabled)'); pick(nx);
-        if (!left) finish(card, st, st.why); else nx.focus({ preventScroll: true });
+        if (!cur || !place(cur, b)) return;
+        const nx = L.querySelector('button:not(:disabled)'); if (nx) nx.focus({ preventScroll: true });
       });
-      R.append(b);
+      b.pair = p; R.append(b);
     });
-    grid.append(L, R); card.append(grid); pick(L.firstChild);
+    grid.append(L, R); card.append(grid);
   }
 
   function renderOrder(card, st) {
-    card.append(el('p', 'ask', st.question), el('p', 'hint', 'Sırayla tıkla.'));
-    const list = el('div', 'opts'); let at = 0;
-    shuffle(st.order).forEach(t => {
-      const b = btn(t, 'opt', () => {
-        if (t !== st.order[at]) { slip(st); feedback(card, 'bad', st.orderHint); return; }
-        at++; b.prepend(el('b', '', at + '. ')); b.classList.add('good'); b.disabled = true; feedback(card, '', '');
-        if (at === st.order.length) finish(card, st, st.why); else list.querySelector('button:not(:disabled)').focus({ preventScroll: true });
+    card.append(el('p', 'ask', st.question), el('p', 'hint', 'Satırları sürükleyip doğru sıraya koy, sonra kontrol et.'));
+    const list = el('div', 'opts sort'), top = n => n.offsetTop - list.offsetTop;
+    // Sürüklenen satır yerinde kalır, komşusu öbür yanına geçer: böylece imleç de odak da kaybolmaz.
+    const swap = (b, down) => {
+      const n = down ? b.nextElementSibling : b.previousElementSibling; if (!n) return false;
+      const was = top(n); if (down) b.before(n); else b.after(n);
+      glide(n, 0, was - top(n)); return true;
+    };
+    let mix; do mix = shuffle(st.order); while (mix.every((t, i) => t === st.order[i]));
+    mix.forEach(t => {
+      const b = btn(t, 'opt'); b.text = t; b.title = 'Klavyede yukarı ve aşağı ok tuşlarıyla da taşınır'; list.append(b);
+      let gy = 0, at = 0;
+      draggable(b, {
+        start(x, y) { gy = y - b.getBoundingClientRect().top; feedback(card, '', ''); },
+        move(x, y) {
+          at = Math.max(-10, Math.min(list.offsetHeight - b.offsetHeight + 10, y - gy - list.getBoundingClientRect().top));
+          for (let n; (n = b.nextElementSibling) && at + b.offsetHeight > top(n) + n.offsetHeight / 2;) swap(b, true);
+          for (let n; (n = b.previousElementSibling) && at < top(n) + n.offsetHeight / 2;) swap(b, false);
+          b.style.transform = `translateY(${at - top(b)}px)`;
+        },
+        drop() { b.style.transform = ''; glide(b, 0, at - top(b)); }
       });
-      list.append(b);
+      b.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault(); if (swap(b, e.key === 'ArrowDown')) feedback(card, '', '');
+      });
     });
-    card.append(list);
+    const row = el('div', 'row');
+    row.append(btn('Kontrol et', 'primary', () => {
+      const rows = [...list.children];
+      if (rows.some((b, i) => b.text !== st.order[i])) { slip(st); feedback(card, 'bad', st.orderHint); return; }
+      rows.forEach(b => { b.classList.add('good'); b.disabled = true; }); row.remove(); finish(card, st, st.why);
+    }));
+    card.append(list, row);
   }
 
   function renderQuiz(card, st) {
@@ -250,7 +326,7 @@
     const nx = view.lesson ? lessons[i + 1] : lessons.find(l => doneIn(l) < l.steps.length);
     if (nx) row.append(btn(`Sıradaki ders: ${nx.title}`, 'primary', () => openLesson(nx.id)));
     if (rv.length) row.append(btn(`Tekrar et (${rv.length})`, nx ? '' : 'primary', openReview));
-    if (!nx && !rv.length) wrap.append(el('p', '', 'Hazır derslerin hepsini bitirdin. Sırada 3. bölüm Workflow var.'));
+    if (!nx && !rv.length) wrap.append(el('p', '', 'Hazır derslerin hepsini bitirdin. Sırada 3. bölüm var: Dosyalarla Çalışmak.'));
     wrap.append(row);
   }
 

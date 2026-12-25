@@ -10,7 +10,7 @@ LAB.addChapter({
             {t: "Kernel", ok: true, why: "Process'leri zamanlamak kernel'ın işidir. Bellek ve donanım erişimini de o yönetir."},
             {t: "Shell", why: "Shell programı başlatır ama işlemci süresini dağıtmaz."},
             {t: "Programların kendisi", why: "Programlar yalnızca kendilerine verilen süreyi kullanır."} ] },
-          teach: '<p>Günlük dilde "Linux" bütün işletim sistemini anlatır. Dar anlamıyla Linux yalnızca <b>kernel</b>\'dır: donanımla konuşan, belleği ve process\'leri yöneten çekirdek.</p><p>Linus Torvalds ilk sürümü 1991\'de yayımladı. Kullandığın sistem, bu kernel ile çoğu GNU projesinden gelen araçların birleşimidir.</p>',
+          teach: '<p>Günlük dilde "Linux" bütün işletim sistemini anlatır. Dar anlamıyla Linux yalnızca <b>kernel</b>\'dır: donanımla konuşan, belleği ve process\'leri yöneten çekirdek.</p><p>Kullandığın sistem, Linus Torvalds\'ın 1991\'de başlattığı bu kernel ile çoğu GNU projesinden gelen araçların birleşimidir.</p>',
           question: 'Bir program diskten dosya okumak istiyor. Diske gerçekten erişen katman hangisi?',
           options: [
             { t: 'Shell', why: 'Shell yazdığın komutu yorumlar ve programı başlatır. Donanıma kendisi erişmez.' },
@@ -49,6 +49,17 @@ LAB.addChapter({
             { t: '/var/log', why: 'Burada servisin yazdığı log\'lar olur, ayarları değil.' },
             { t: '/etc', ok: true, why: 'Sistem genelindeki ayarlar /etc altındadır. Örneğin nginx için /etc/nginx.' },
             { t: '/dev', why: '/dev aygıt dosyalarını tutar: diskler, terminaller.' }] },
+        { id: 'str-fhs2',
+          alt: { question: 'Bir programın process\'i çalışıyor. Kernel onun bilgilerini hangi dizinde dosya gibi gösterir?', options: [
+            { t: '/boot', why: 'Burada kernel\'ın kendisi ve açılış dosyaları durur.' },
+            { t: '/proc', ok: true, why: 'Her process\'in numarasıyla bir dizini vardır, örneğin /proc/688. ps de bilgisini buradan okur.' },
+            { t: '/usr', why: 'Burada kurulu programların dosyaları durur, çalışan process\'lerin bilgisi değil.' }] },
+          teach: '<p>Ağacın geri kalanı. Bir sunucuyu incelerken bunlara da bakarsın:</p>' + LAB.fig('dizinler-2', 1520, 280, { labels: [['/usr', 'Kurulu programların çoğu', 209], ['/opt', 'Paket deposu dışından kurulanlar', 500], ['/mnt', 'Elle bağlanan diskler', 785], ['/boot', 'Kernel ve açılış dosyaları', 1052], ['/proc', 'Process bilgisi, kernel anında üretir', 1328]] }) + '<p><code>/sbin</code> yönetim komutlarını, <code>/lib</code> ortak kütüphaneleri tutar. Yeni sistemlerde ikisi de, <code>/bin</code> gibi, <code>/usr</code> altındaki eşine bağlantıdır.</p>',
+          question: 'Bir firma, sunucuya kendi izleme yazılımını paket deposu dışından kurmuş. İlk nereye bakarsın?',
+          options: [
+            { t: '/opt', ok: true, why: 'Ayrı kurulan üçüncü taraf yazılımların alışılmış yeri burasıdır. /usr/local da sık kullanılır.' },
+            { t: '/boot', why: 'Burada yalnızca sistemin açılması için gereken dosyalar bulunur.' },
+            { t: '/proc', why: 'Çalışıyorsa process bilgisi burada görünür ama kurulu dosyaları burada durmaz.' }] },
         { id: 'str-roothome',
           alt: { question: "ayse kullanıcısı \"cd /\" yazarsa nereye gider?", options: [
             {t: "/home/ayse", why: "Bunun için cd ~ veya yalnızca cd yazardı."},
@@ -63,9 +74,9 @@ LAB.addChapter({
         { id: 'pra-dirs', practice: true, question: 'Dizinleri görevleriyle eşleştir.',
           pairs: [['/home', 'Kullanıcıların ev dizinleri'], ['/etc', 'Sistem ve servis ayarları'], ['/var', 'Log gibi sürekli değişen veriler'], ['/tmp', 'Herkesin yazabildiği geçici dosyalar'], ['/dev', 'Aygıt dosyaları']],
           why: 'Tanımadığın bir sistemde aradığını bulmanın en kısa yolu bu ayrımı bilmektir: ayar /etc, log /var, aygıt /dev.' },
-        { id: 'pra-layers', practice: true, question: 'Katmanları içten dışa sırala.',
-          order: ['Hardware', 'Kernel', 'Shell', 'Utilities'], orderHint: 'Donanımdan başla. Donanıma doğrudan erişen katman hemen ardından gelir.',
-          why: 'Her katman bir içtekine dayanır. Araçları shell\'den çağırırsın, donanıma ise kernel erişir.' },
+        { id: 'pra-dirs2', practice: true, question: 'Bu dizinleri de görevleriyle eşleştir.',
+          pairs: [['/usr', 'Kurulu programlar ve kütüphaneler'], ['/opt', 'Ayrı kurulan üçüncü taraf yazılımlar'], ['/mnt', 'Elle bağlanan diskler'], ['/boot', 'Kernel ve açılış dosyaları'], ['/proc', 'Process\'ler ve kernel hakkında canlı bilgi']],
+          why: 'Bir makineyi incelerken /opt ve /mnt kolay unutulur. Oysa kuruma özel yazılımlar ve yedek diskleri çoğu zaman oradadır.' },
         { id: 'pra-ls-root', practice: true, task: 'Dosya sisteminin kökünde hangi dizinler var? Listele.',
           hint: 'ls komutuna kök dizinin yolunu ver. Yol tek karakterdir.', solution: 'ls /',
           why: 'etc, home, var, tmp: anlatımda gördüğün dizinler. Hepsi tek bir ağacın ilk dalları.',
@@ -153,13 +164,14 @@ LAB.addChapter({
     },
     {
       id: 'introduction-to-shell', title: 'Shell\'e Giriş', kind: 'theory',
+      end: LAB.fig('shell-son', 1520, 450, { labels: [['Terminal', 'Komutu yazdığın pencere', 274], ['Shell', 'Komutu yorumlar ve çalıştırır', 760], ['Sunucu', 'SSH ile bağlanırsın, tmux orada çalışır', 1248]] }),
       steps: [
         { id: 'she-what',
           alt: { question: "Terminal penceresinin yazı tipini değiştirdin. Shell'de ne değişir?", options: [
             {t: "Hiçbir şey", ok: true, why: "Görünüm terminalin işi. Shell aynı komutları aynı şekilde çalıştırır."},
             {t: "Komutların çıktısı", why: "Çıktının içeriği aynı kalır, yalnızca başka bir yazı tipiyle görünür."},
             {t: "Varsayılan shell", why: "Varsayılan shell kullanıcı ayarıdır, pencere ayarı değil."} ] },
-          teach: '<p><b>Shell</b>, yazdığın metni okuyup çalıştıran programdır. <b>Terminal</b> (terminal emulator) ise shell\'i içinde gördüğün penceredir.</p><p>Terminal tuşlarını shell\'e iletir, shell\'in cevabını ekrana yazar.</p>' + LAB.fig('terminal', 1520, 394, { flow: true, blinks: [[160, 102, 26, 36]], labels: [['Terminal', 'Tuşları iletir, cevabı gösterir'], ['Shell', 'Yazdığını yorumlar'], ['Kernel', 'Programı çalıştırır']] }),
+          teach: '<p><b>Shell</b>, yazdığın metni okuyup çalıştıran programdır. <b>Terminal</b> (terminal emulator) ise shell\'i içinde gördüğün penceredir.</p><p>Terminal tuşlarını shell\'e iletir, shell\'in cevabını ekrana yazar.</p>' + LAB.fig('terminal', 1520, 394, { labels: [['Terminal', 'Tuşları iletir, cevabı gösterir'], ['Shell', 'Yazdığını yorumlar'], ['Kernel', 'Programı çalıştırır']] }),
           question: '"command not found" mesajını kim üretir?',
           options: [
             { t: 'Terminal penceresi', why: 'Terminal yalnızca metni gösterir. Komutun ne olduğunu bilmez.' },
@@ -170,7 +182,7 @@ LAB.addChapter({
             {t: "Silinir, Zsh'in kendi listeleme komutu vardır", why: "ls shell'in parçası değil, ayrı bir programdır."},
             {t: "Aynı şekilde çalışır", ok: true, why: "ls ayrı bir programdır. Hangi shell'den çağırdığın onu değiştirmez."},
             {t: "Yalnızca root olarak çalışır", why: "Shell değiştirmek yetkileri etkilemez."} ] },
-          teach: '<p>En yaygın shell <b>Bash</b>\'tir (Bourne-Again Shell). Zsh, Fish ve Ksh da birer shell\'dir. Temel kullanım benzerdir, söz dizimi ve kolaylıklar değişir.</p>',
+          teach: '<p>Birden çok shell vardır, en yaygını <b>Bash</b>\'tir (Bourne-Again Shell). <code>ls</code> gibi komutlar hepsinde aynı çalışır. Değişken tanımlamak gibi söz dizimi kuralları ise shell\'e göre değişebilir.</p>' + LAB.fig('kabuklar', 1520, 372, { labels: [['Bash', 'Çoğu dağıtımda varsayılan', 230], ['Zsh', 'macOS\'ta varsayılan', 585], ['Fish', 'Söz dizimi farklı', 937], ['Ksh', 'Ticari Unix\'lerde yaygın', 1291]] }),
           question: 'Birisi "Bash kullanıyorum" derse neyi söylemiş olur?',
           options: [
             { t: 'Komutlarını hangi programın yorumladığını', ok: true, why: 'Bash bir shell\'dir. Hangi distro\'da ve hangi terminalde olduğu ayrı konudur.' },
@@ -181,7 +193,7 @@ LAB.addChapter({
             {t: "Önce grafik arayüz kurmak gerekir", why: "Gerekmez, hatta sunucularda çoğu zaman özellikle kurulmaz."},
             {t: "Yalnızca sunucunun başına giderek", why: "Uzaktan erişim varken buna gerek yok."},
             {t: "SSH ile bağlanıp shell kullanarak", ok: true, why: "SSH sana uzaktaki makinede bir shell açar. Bunun için ekran gerekmez."} ] },
-          teach: '<p>Grafik arayüz varken neden shell? Çünkü bir komut:</p><ul><li>tekrar çalıştırılabilir ve script\'e yazılabilir,</li><li>başka komutlara bağlanabilir,</li><li>SSH üzerinden, ekranı olmayan bir sunucuda da çalışır.</li></ul>' + LAB.fig('neden-shell', 1520, 383, { flow: true }),
+          teach: '<p>Grafik arayüz varken neden shell? Çünkü bir komut:</p><ul><li>tekrar çalıştırılabilir ve script\'e yazılabilir,</li><li>başka komutlara bağlanabilir,</li><li>SSH üzerinden, ekranı olmayan bir sunucuda da çalışır.</li></ul>' + LAB.fig('neden-shell', 1520, 383),
           question: '200 sunucunun kernel sürümünü öğrenmen gerekiyor. Shell burada ne kazandırır?',
           options: [
             { t: 'Komut daha güzel görünür', why: 'Görünüm burada bir işe yaramaz. Sorun aynı işi 200 kez yapmak.' },
@@ -192,7 +204,7 @@ LAB.addChapter({
             {t: "Terminali bölmelere ayırır", ok: true, why: "Her bölmede ayrı bir shell çalışır, ikisini yan yana görürsün."},
             {t: "Bağlantıyı hızlandırır", why: "tmux ağ hızını değiştirmez."},
             {t: "Log'ları otomatik yorumlar", why: "tmux yalnızca oturum ve pencereleri yönetir."} ] },
-          teach: '<p><b>tmux</b> gibi terminal multiplexer\'lar tek terminalde birden çok pencere ve bölme açar. Oturumdan ayrılıp (detach) sonra geri dönebilirsin (attach).</p>' + LAB.fig('tmux', 1520, 423, { gears: [[1141, 260, 38]], blinks: [[964, 100, 24, 34], [1088, 100, 24, 34], [1212, 100, 24, 34]], labels: [['Senin bilgisayarın', 'Bağlantı kopabilir'], ['Sunucu', 'tmux oturumu burada çalışır']] }),
+          teach: '<p><b>tmux</b> gibi terminal multiplexer\'lar tek terminalde birden çok pencere ve bölme açar. Oturumdan ayrılıp (detach) sonra geri dönebilirsin (attach).</p>' + LAB.fig('tmux', 1520, 423, { labels: [['Senin bilgisayarın', 'Bağlantı kopabilir'], ['Sunucu', 'tmux oturumu burada çalışır']] }),
           question: 'SSH ile uzun bir işlem başlattın ve bağlantın koptu. İşlem tmux içindeyse ne olur?',
           options: [
             { t: 'İşlem bağlantıyla birlikte durur', why: 'tmux dışında başlatsaydın büyük olasılıkla böyle olurdu.' },

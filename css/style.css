@@ -106,6 +106,13 @@ code, kbd { background: var(--raise); padding: 1px 5px; }
 .match { display: grid; grid-template-columns: minmax(110px, .5fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .key[aria-pressed=true] { border-color: var(--yellow); color: var(--strong); }
 .opt b { color: var(--good); font-weight: 600; }
+.grab:not(:disabled) { cursor: grab; touch-action: none; user-select: none; }
+.grab.drag { position: relative; z-index: 2; cursor: grabbing; pointer-events: none; background: var(--raise); border-color: var(--yellow); color: var(--strong); }
+.opt.over { border-color: var(--yellow); background: var(--raise); }
+.sort { counter-reset: s; }
+.sort .opt { display: flex; gap: 12px; }
+.sort .opt::before { counter-increment: s; content: counter(s); color: var(--mute); font-family: var(--mono); }
+.sort .grab:not(:disabled)::after { content: "⠿" / ""; margin-left: auto; color: var(--mute); }
 .opt.key.good { color: var(--mute); }
 details { margin-bottom: 8px; } summary { color: var(--mute); cursor: pointer; margin-bottom: 8px; }
 .opt.good { background: var(--good-bg); border-color: var(--good); }

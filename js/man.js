@@ -27,7 +27,7 @@
     lsblk: { sec: 8, shortHelp: true, desc: 'list block devices', syn: 'lsblk [options]', long: 'List information about all available block devices.', opts: [] },
     lsusb: { sec: 8, shortHelp: true, desc: 'list USB devices', syn: 'lsusb', long: 'Display information about USB buses and the devices connected to them.', opts: [] },
     lspci: { sec: 8, desc: 'list all PCI devices', syn: 'lspci', long: 'Display information about PCI buses and the devices connected to them.', opts: [] },
-    lsof: { sec: 8, shortHelp: true, desc: 'list open files', syn: 'lsof [options]', long: 'List information about files opened by processes.', opts: [['-i', 'select network files']] },
+    lsof: { sec: 8, shortHelp: true, desc: 'list open files', syn: 'lsof [options]', long: 'List information about files opened by processes.', opts: [['-i', 'select network files'], ['-n', 'do not convert addresses to host names'], ['-P', 'do not convert port numbers to port names']] },
     grep: { sec: 1, desc: 'print lines that match patterns', syn: 'grep [OPTION]... PATTERN [FILE]...', long: 'Search for PATTERN in each FILE, or in standard input.', opts: [['-i, --ignore-case', 'ignore case distinctions'], ['-v, --invert-match', 'select non-matching lines'], ['-n, --line-number', 'print line number with output lines'], ['-c, --count', 'print only a count of matching lines']] },
     head: { sec: 1, desc: 'output the first part of files', syn: 'head [OPTION]... [FILE]...', long: 'Print the first 10 lines of each FILE.', opts: [['-n NUM', 'print the first NUM lines']] },
     tail: { sec: 1, desc: 'output the last part of files', syn: 'tail [OPTION]... [FILE]...', long: 'Print the last 10 lines of each FILE.', opts: [['-n NUM', 'print the last NUM lines']] },
@@ -39,6 +39,7 @@
     su: { sec: 1, desc: 'run a command with substitute user and group ID', syn: 'su [-] [user]', long: 'Switch to another user, root by default.', opts: [] },
     date: { sec: 1, desc: 'print or set the system date and time', syn: 'date', long: 'Display the current time.', opts: [] },
     clear: { sec: 1, desc: 'clear the terminal screen', syn: 'clear', long: 'Clear your screen if this is possible.', opts: [] },
+    ssh: { sec: 1, desc: 'OpenSSH remote login client', syn: 'ssh [-i identity_file] [-l login_name] [-p port] destination [command]', long: 'Log into a remote machine and execute commands on it.\ndestination may be specified as [user@]hostname.', opts: [['-p port', 'port to connect to on the remote host'], ['-l login_name', 'user to log in as on the remote machine'], ['-i identity_file', 'file from which the private key is read']] },
     history: { builtin: true, desc: 'display the history list', syn: 'history', long: 'Display the command history with line numbers.', opts: [] },
     export: { builtin: true, desc: 'set export attribute for shell variables', syn: 'export [name[=value] ...]', long: 'Mark each NAME for automatic export to the environment.', opts: [] },
     exit: { builtin: true, desc: 'exit the shell', syn: 'exit', long: 'Exit the current shell.', opts: [] },
@@ -55,7 +56,7 @@
     ['find', 1, 'search for files in a directory hierarchy'], ['chmod', 1, 'change file mode bits'],
     ['chown', 1, 'change file owner and group'], ['systemctl', 1, 'control the systemd system and service manager'],
     ['df', 1, 'report file system space usage'], ['mount', 8, 'mount a filesystem'], ['kill', 1, 'send a signal to a process'],
-    ['ssh', 1, 'OpenSSH remote login client'], ['crontab', 1, 'maintain crontab files for individual users'], ['crontab', 5, 'tables for driving cron']
+    ['crontab', 1, 'maintain crontab files for individual users'], ['crontab', 5, 'tables for driving cron']
   ];
   const PAGES = {
     'passwd.5': 'PASSWD(5)                  File Formats                  PASSWD(5)\n\nNAME\n       passwd - the password file\n\nDESCRIPTION\n       /etc/passwd contains one line for each user account, with seven\n       fields delimited by colons (":"). These fields are:\n\n       •   login name\n       •   optional encrypted password ("x" means it is in /etc/shadow)\n       •   numerical user ID\n       •   numerical group ID\n       •   user name or comment field\n       •   user home directory\n       •   optional user command interpreter\n\nSEE ALSO\n       passwd(1), shadow(5)'

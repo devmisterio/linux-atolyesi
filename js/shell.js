@@ -10,13 +10,17 @@
     atolye: {
       host: 'atolye', ip: '10.10.14.23', os: 'Debian GNU/Linux 12 (bookworm)', osId: 'debian', kernel: '6.1.0-18-amd64',
       version: '#1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 (2024-02-01)', disk: '40G',
+      others: [{ name: 'ayse', uid: 1001, tty: 'pts/1', at: '08:47', from: '10.10.14.9' }],
+      past: ['ls', 'cd /var/log', 'uname -a', 'ssh svc-web@10.10.20.7'],
       user: { name: 'ogrenci', uid: 1000, sudo: true, groups: [[1000, 'ogrenci'], [4, 'adm'], [27, 'sudo'], [1337, 'yedekleme']] },
-      procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.6'), proc('root', 412, '?', '/lib/systemd/systemd-journald', '0.0', '0.8'), proc('root', 688, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 731, '?', '/usr/sbin/cron -f'), proc('www-data', 902, '?', 'nginx: worker process', '0.1', '0.4')],
+      procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.6'), proc('root', 412, '?', '/lib/systemd/systemd-journald', '0.0', '0.8'), proc('root', 688, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 731, '?', '/usr/sbin/cron -f'), proc('www-data', 902, '?', 'nginx: worker process', '0.1', '0.4'), proc('ayse', 1288, 'pts/1', '-bash', '0.0', '0.5')],
       socks: [['tcp', '0.0.0.0', 22, 'sshd', 688], ['tcp', '0.0.0.0', 80, 'nginx', 902], ['udp', '0.0.0.0', 68, 'dhclient', 540]]
     },
     depo: {
       host: 'depo-02', ip: '10.10.20.7', os: 'Ubuntu 20.04.6 LTS', osId: 'ubuntu', kernel: '5.4.0-42-generic',
       version: '#46-Ubuntu SMP Fri Jul 10 00:24:02 UTC 2020', disk: '80G',
+      others: [], services: [['mysql', 113, '/nonexistent', '/bin/false']],
+      past: ['ls /srv/app', 'mysql -u app -pYaz2024 depo', 'docker ps'],
       user: { name: 'svc-web', uid: 1001, sudo: false, groups: [[1001, 'svc-web'], [998, 'docker']] },
       procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.5'), proc('root', 655, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 803, '?', '/usr/bin/dockerd', '0.3', '3.9'), proc('mysql', 911, '?', '/usr/sbin/mysqld', '0.7', '9.2'), proc('svc-web', 1204, '?', 'node /srv/app/server.js', '0.4', '4.1')],
       socks: [['tcp', '0.0.0.0', 22, 'sshd', 655], ['tcp', '0.0.0.0', 8080, 'node', 1204], ['tcp', '127.0.0.1', 3306, 'mysqld', 911]]
@@ -41,15 +45,17 @@
         n = n.kids[p];
       });
     };
-    ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'run', 'sbin', 'srv', 'sys', 'usr/bin', 'usr/sbin', 'var/log', 'var/www'].forEach(d => add('/' + d, null));
+    ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'run', 'sbin', 'srv', 'sys', 'usr/bin', 'usr/lib', 'usr/local/bin', 'usr/sbin', 'usr/share', 'boot/grub', 'var/log', 'var/www'].forEach(d => add('/' + d, null));
     add('/tmp', null, { mode: 0o1777 });
     add('/root', null, { mode: 0o700 });
     add('/root/not.txt', 'root kullanıcısının ev dizini /home altında değil, /root dizinindedir.\n');
     add('/etc/hostname', m.host + '\n');
-    add('/etc/hosts', `127.0.0.1\tlocalhost\n127.0.1.1\t${m.host}\n`);
+    add('/boot/vmlinuz-' + m.kernel, '', { size: 8192000 });
+    add('/etc/hosts', `127.0.0.1\tlocalhost\n127.0.1.1\t${m.host}\n` + Object.values(MACHINES).filter(x => x !== m).map(x => `${x.ip}\t${x.host}\n`).join(''));
     add('/etc/os-release', `PRETTY_NAME="${m.os}"\nID=${m.osId}\n`);
     add('/etc/shells', '/bin/sh\n/bin/bash\n/usr/bin/zsh\n');
-    add('/etc/passwd', `root:x:0:0:root:/root:/bin/bash\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\n${u}:x:${m.user.uid}:${m.user.uid}::/home/${u}:/bin/bash\n`);
+    add('/etc/passwd', `root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\n` + (m.services || []).map(([n, id, home, sh]) => `${n}:x:${id}:${id}::${home}:${sh}\n`).join('') + [m.user, ...m.others].map(x => `${x.name}:x:${x.uid}:${x.uid}::/home/${x.name}:/bin/bash\n`).join(''));
+    m.others.forEach(x => add('/home/' + x.name, null, { owner: x.name, group: x.name, mode: 0o700 }));
     add('/etc/shadow', 'root:*:20000:0:99999:7:::\n', { mode: 0o640, group: 'shadow' });
     add('/proc/version', `Linux version ${m.kernel} ${m.version}\n`);
     add('/var/log/auth.log', `Nov  3 09:12:01 ${m.host} sshd[1311]: Accepted publickey for ${u} from ${PEER} port 51544 ssh2\n`, { mode: 0o640, group: 'adm' });
@@ -58,7 +64,7 @@
     add(H, null, own);
     add(H + '/.bashrc', "# Etkileşimli bash oturumlarında okunur.\nPS1='\\u@\\h:\\w\\$ '\n", own);
     add(H + '/.profile', '# Login shell tarafından okunur.\n', own);
-    add(H + '/.bash_history', 'ls\ncd /var/log\nuname -a\n', { ...own, mode: 0o600 });
+    add(H + '/.bash_history', m.past.join('\n') + '\n', { ...own, mode: 0o600 });
     if (u === 'ogrenci') {
       ['Belgeler', 'Indirilenler', 'Resimler'].forEach((d, i) => add(`${H}/${d}`, null, { ...own, mtime: T(`2026-10-1${i}T14:20:00`) }));
       add(H + '/Belgeler/komutlar.txt', 'man     -> ayrintili kilavuz\n--help  -> kisa yardim\napropos -> aciklamalarda arama\n', own);
@@ -127,7 +133,7 @@
   class Shell {
     constructor(machine = 'atolye') {
       this.machineId = machine; this.m = MACHINES[machine]; this.fs = buildFs(this.m);
-      this.history = []; this.sessions = []; this.code = 0;
+      this.history = []; this.sessions = []; this.code = 0; this.outer = null; this.peer = PEER;
       this.login(this.m.user.name);
     }
     get s() { return this.sessions[this.sessions.length - 1]; }
@@ -139,6 +145,14 @@
       this.sessions.push({ user, home, cwd: cwd || home, prev: null, exported: new Set(['SHELL', 'PWD', 'LOGNAME', 'HOME', 'LANG', 'TERM', 'USER', 'PATH']),
         vars: { SHELL: '/bin/bash', PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HOSTNAME: this.m.host } });
     }
+    // ssh: uzak makinenin durumu öne geçer, disconnect ile önceki makineye dönülür
+    connect(id) {
+      const { machineId, m, fs, history, sessions, outer, peer } = this;
+      this.outer = { machineId, m, fs, history, sessions, outer, peer };
+      this.machineId = id; this.m = MACHINES[id]; this.fs = buildFs(this.m); this.history = []; this.sessions = []; this.peer = m.ip;
+      this.login(this.m.user.name);
+    }
+    disconnect() { Object.assign(this, this.outer); }
     groups(user = this.user) { return user === 'root' ? [[0, 'root']] : this.m.user.groups; }
     uid(user = this.user) { return user === 'root' ? 0 : this.m.user.uid; }
     tilde(p) { const h = this.s.home; return p === h ? '~' : p.startsWith(h + '/') ? '~' + p.slice(h.length) : p; }
@@ -349,7 +363,7 @@
   };
   const socketRows = (sh, f) => {
     const rows = sh.m.socks.map(([p, a, port, name, pid]) => ({ p, state: p === 'udp' ? 'UNCONN' : 'LISTEN', a, port, pa: '0.0.0.0', pp: '*', name, pid }));
-    rows.push({ p: 'tcp', state: 'ESTAB', a: sh.m.ip, port: 22, pa: PEER, pp: 51544, name: 'sshd', pid: 1309 });
+    rows.push({ p: 'tcp', state: 'ESTAB', a: sh.m.ip, port: 22, pa: sh.peer, pp: 51544, name: 'sshd', pid: 1309 });
     const both = !f.has('t') && !f.has('u');
     return rows.filter(r => (both || f.has(r.p[0])) && (f.has('a') || (f.has('l') ? r.state !== 'ESTAB' : r.state === 'ESTAB')))
       .map(r => { const o = sh.m.procs.find(x => x.pid === r.pid); return { ...r, see: sh.user === 'root' || (o && o.user === sh.user) }; });
@@ -422,6 +436,8 @@
     id(sh, args) {
       const { f, rest } = opts('id', args, 'gGnu', { group: 'g', groups: 'G', name: 'n', user: 'u' });
       const u = rest[0] || sh.user;
+      const other = sh.m.others.find(x => x.name === u);
+      if (other) return `uid=${other.uid}(${u}) gid=${other.uid}(${u}) groups=${other.uid}(${u})\n`;
       if (u !== 'root' && u !== sh.m.user.name) throw new ShellError(`id: '${u}': no such user`);
       const g = sh.groups(u), nm = f.has('n') ? 1 : 0;
       if (f.has('u')) return (nm ? u : sh.uid(u)) + '\n';
@@ -480,7 +496,7 @@
       if (dash && a.includes('f')) return 'UID          PID    PPID  C STIME TTY          TIME CMD\n' + list.map(p => `${p.user.padEnd(9)} ${String(p.pid).padStart(6)} ${String(p.pid === 1 ? 0 : p.cmd.startsWith('ps') ? 1311 : 1).padStart(7)}  0 09:10 ${p.tty.padEnd(8)} 00:00:00 ${p.cmd}\n`).join('');
       return '    PID TTY          TIME CMD\n' + list.map(p => `${String(p.pid).padStart(7)} ${p.tty.padEnd(8)} 00:00:00 ${p.cmd.replace(/^-/, '').split(' ')[0].split('/').pop().replace(':', '')}\n`).join('');
     },
-    who: sh => `${sh.m.user.name.padEnd(8)} pts/0        2026-11-03 09:12 (${PEER})\n`,
+    who: sh => sh.m.others.concat({ name: sh.m.user.name, tty: 'pts/0', at: '09:12', from: sh.peer }).map(x => `${x.name.padEnd(8)} ${x.tty.padEnd(12)} 2026-11-03 ${x.at} (${x.from})\n`).join(''),
     ip(sh, args) {
       const a = args.filter(x => x[0] !== '-'), o = a[0], m = sh.m;
       if (!o) return { out: '', err: help('ip'), code: 255 };
@@ -515,7 +531,7 @@
     lspci: () => '00:00.0 Host bridge: Intel Corporation 440BX/ZX/DX - 82443BX/ZX/DX Host bridge (rev 01)\n00:0f.0 VGA compatible controller: VMware SVGA II Adapter\n02:01.0 Ethernet controller: Intel Corporation 82545EM Gigabit Ethernet Controller (Copper) (rev 01)\n',
     lsof(sh, args) {
       const { f } = opts('lsof', args, 'inP');
-      if (f.has('i')) { const r = socketRows(sh, new Set(['a'])).filter(x => x.see); return r.length ? 'COMMAND    PID NODE NAME\n' + r.map(x => `${x.name.padEnd(8)} ${String(x.pid).padStart(5)}  ${x.p.toUpperCase()} ${x.a}:${port(f, x.port)}${x.state === 'LISTEN' ? ' (LISTEN)' : ''}\n`).join('') : { out: '', code: 1 }; }
+      if (f.has('i')) { const r = socketRows(sh, new Set(['a'])).filter(x => x.see); return r.length ? 'COMMAND    PID NODE NAME\n' + r.map(x => `${x.name.padEnd(8)} ${String(x.pid).padStart(5)}  ${x.p.toUpperCase()} ${x.a}:${f.has('P') ? x.port : SERVICE[x.port] || x.port}${x.state === 'LISTEN' ? ' (LISTEN)' : ''}\n`).join('') : { out: '', code: 1 }; }
       return `COMMAND    PID USER     FD   TYPE NAME\nbash      1311 ${sh.m.user.name.padEnd(8)} cwd  DIR  ${sh.cwd}\nbash      1311 ${sh.m.user.name.padEnd(8)} txt  REG  /usr/bin/bash\nbash      1311 ${sh.m.user.name.padEnd(8)} 0u   CHR  /dev/pts/0\n`;
     },
     grep(sh, args, { stdin }) {
@@ -544,6 +560,25 @@
       }).join('');
     },
     which(sh, args) { const v = args.filter(a => Object.hasOwn(commands, a) && !MAN[a].builtin); return { out: v.map(a => `/usr/${MAN[a].sec === 8 ? 's' : ''}bin/${a}\n`).join(''), code: v.length === args.length ? 0 : 1 }; },
+    ssh(sh, args) {
+      let port = '22', user = null, i = 0;
+      for (; i < args.length && args[i][0] === '-'; i++) {
+        if (args[i] === '-p') port = args[++i]; else if (args[i] === '-l') user = args[++i]; else if (args[i] === '-i') i++;
+        else throw new ShellError(`Simülasyon: ssh burada yalnızca -p, -l ve -i seçeneklerini tanır.`);
+      }
+      const target = args[i], cmd = args.slice(i + 1).join(' ').split(/\s+/).filter(Boolean);
+      if (!target) throw Object.assign(new ShellError('usage: ssh [-i identity_file] [-l login_name] [-p port] destination [command [argument ...]]'), { code: 255 });
+      const cut = target.lastIndexOf('@'), host = target.slice(cut + 1), fail = t => { throw Object.assign(new ShellError(t), { code: 255 }); };
+      if (cut >= 0) user = target.slice(0, cut);
+      const id = Object.keys(MACHINES).find(k => MACHINES[k].ip === host || MACHINES[k].host === host || (host === 'localhost' || host === '127.0.0.1') && k === sh.machineId);
+      if (!id) fail(/^[\d.]+$/.test(host) ? `ssh: connect to host ${host} port ${port}: Connection timed out` : `ssh: Could not resolve hostname ${host}: Name or service not known`);
+      if (port !== '22') fail(`ssh: connect to host ${host} port ${port}: Connection refused`);
+      user = user || sh.user;
+      if (user !== MACHINES[id].user.name) fail(`${user}@${host}: Permission denied (publickey,password).`);
+      sh.connect(id);
+      if (cmd.length) { const at = sh.outer; try { return sh.exec(cmd, null, false, { ran: [] }); } finally { while (sh.outer && sh.outer !== at) sh.disconnect(); sh.disconnect(); } }
+      return `(Simülasyon: parola ve ilk bağlantıdaki parmak izi onayı atlandı.)\nWelcome to ${sh.m.os} (GNU/Linux ${sh.m.kernel} x86_64)\n`;
+    },
     curl: () => { throw new ShellError('curl: Simülasyonda ağ yok. "curl -h" ve "man curl" çalışır.'); },
     sudo(sh, args, ctx) {
       const u = sh.user, ok = u === 'root' || sh.m.user.sudo;
@@ -553,6 +588,7 @@
       if (args[0] === '-i' || args[0] === '--login' || args[0] === 'su') { sh.login('root', args[0] === 'su' && !args[1] ? sh.cwd : undefined); return; }
       if (args[0] === '-s' || args[0] === 'bash') { sh.login('root', sh.cwd); return; }
       if (args[0][0] === '-') throw new ShellError(`sudo: invalid option -- '${args[0].replace(/^-+/, '')}'`);
+      if (['ssh', 'sudo'].includes(args[0])) throw new ShellError(`Simülasyon: ${args[0]} komutunu sudo olmadan çalıştır.`);
       if (['cd', 'exit', 'export', 'history', 'help'].includes(args[0])) throw new ShellError(`sudo: ${args[0]}: command not found`);
       sh.login('root', sh.cwd);
       const depth = sh.sessions.length;
@@ -560,17 +596,20 @@
     },
     su(sh, args) {
       const u = args.filter(a => a !== '-')[0] || 'root';
+      if (sh.m.others.some(x => x.name === u)) throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: bu hesaba geçilemiyor.)');
       if (u !== 'root' && u !== sh.m.user.name) throw new ShellError(`su: user ${u} does not exist or the user entry does not contain all the required fields`);
       if (sh.user !== 'root') throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: su hedef kullanıcının parolasını ister. sudo -i ise kendi yetkinle çalışır.)');
       sh.login(u, args.includes('-') ? undefined : sh.cwd);
     },
     exit(sh) {
+      if (sh.sessions.length === 1 && sh.outer) { const ip = sh.m.ip; sh.disconnect(); return `logout\nConnection to ${ip} closed.\n`; }
       if (sh.sessions.length === 1) return '(Simülasyon: ilk oturum açık kalır, terminal kapanmaz.)\n';
       sh.sessions.pop(); return 'logout\n';
     },
     date() { const d = new Date(); return `${DAY[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${hms(d)} ${d.getFullYear()}\n`; },
     clear(sh, a, { res }) { res.clear = true; },
-    history: sh => sh.history.map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`).join(''),
+    // Önceki oturumlar ~/.bash_history dosyasından, bu oturum bellekten gelir
+    history: sh => { let old = []; try { old = lines(sh.node(sh.s.home + '/.bash_history').text); } catch (e) { /* dosya yoksa yalnızca bu oturum */ } return old.concat(sh.history).map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`).join(''); },
     help: () => 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n'
   };
 
