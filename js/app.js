@@ -1,21 +1,24 @@
 (function () {
-  const { Shell } = LabShell, KEY = 'linux-atolyesi.v1';
+  const { Shell } = LabShell, R = LAB.review, KEY = 'linux-atolyesi.v1';
   const $ = s => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const btn = (text, cls, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
   /* ---------- İlerleme ---------- */
-  let store = { done: {}, review: {}, last: null }, canSave = true;
-  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) store = { done: v.done || {}, review: v.review || {}, last: v.last || null }; } catch (e) { /* bozuk veya kapalı depo: sıfırdan başla */ }
+  let store = { done: {}, review: {}, plan: {}, last: null }, canSave = true;
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) store = { done: v.done || {}, review: v.review || {}, plan: v.plan || {}, last: v.last || null }; } catch (e) { /* bozuk veya kapalı depo: sıfırdan başla */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { canSave = false; } };
 
   const lessons = LAB.chapters.flatMap(c => c.lessons.map(l => ({ ...l, chapter: c })));
   const steps = new Map(lessons.flatMap(l => l.steps.map(s => [s.id, { ...s, lesson: l }])));
   const doneIn = l => l.steps.filter(s => store.done[s.id]).length;
-  const reviewIds = () => [...steps.keys()].filter(id => store.review[id]);
+  R.adopt(store, [...steps.keys()], R.today()); save();
+  const reviewIds = () => R.list(store, [...steps.keys()], R.today());
+  const upcoming = () => { const n = R.next(store, [...steps.keys()], R.today()); return n && `Sıradaki tekrar: ${n.days === 1 ? 'yarın' : n.days + ' gün sonra'}, ${n.count} adım`; };
 
   /* ---------- Durum ---------- */
   let view = null;      // { title, ids, idx, review, lesson }
+  let step = null;      // ekrandaki adım; tekrarda alternatifi olabilir
   let shell = null, slipped = false, solved = false, showHint = false, showSol = false, resetArmed = false, openCh = 0, onAlt = false;
   const no = c => String(c.no).padStart(2, '0');
 
@@ -26,19 +29,21 @@
     view = { title: l.title, ids: l.steps.map(s => s.id), idx, lesson: l };
     go(idx, true);
   }
-  function openReview() { view = { title: 'Tekrar et', ids: reviewIds(), idx: 0, review: true }; go(0, true); }
+  function openReview() { view = { title: 'Tekrar et', ids: shuffle(reviewIds().slice(0, R.ROUND)), idx: 0, review: true }; go(0, true); }
 
   function go(idx, fresh) {
     view.idx = idx; slipped = solved = showHint = showSol = false;
     if (view.lesson) { store.last = [view.lesson.id, Math.min(idx, view.ids.length - 1)]; save(); }
-    const st = steps.get(view.ids[idx]);
-    const needsTerm = st && (!st.question || (!view.review && view.lesson.kind === 'interactive'));
+    const base = steps.get(view.ids[idx]);
+    onAlt = !!(view.review && base && base.alt && R.useAlt(store, base.id));
+    const st = step = onAlt ? { id: base.id, lesson: base.lesson, teach: base.teach, badge: base.badge, ...base.alt } : base;
+    const needsTerm = st && (!st.question || (!view.review && !st.practice && view.lesson.kind === 'interactive'));
     $('#term').hidden = !needsTerm;
     $('#main').classList.toggle('quiz', !!(st && st.question));
     if (needsTerm) {
       const machine = st.machine || 'atolye';
       // Sırayla ilerlerken oturum sürer; atlayınca, tekrarda veya makine değişince yenisi açılır.
-      if (fresh || view.review || !shell || shell.machineId !== machine) {
+      if (fresh || view.review || (st.practice && st.setup) || !shell || shell.machineId !== machine) {
         shell = new Shell(machine); (st.setup || []).forEach(l => shell.run(l)); shell.history = [];
         Term.reset(shell);
       }
@@ -49,11 +54,11 @@
 
   function solve(st) {
     solved = true; store.done[st.id] = true;
-    if (!slipped) delete store.review[st.id];
+    if (!slipped) R.pass(store, st.id, R.today(), !!view.review);
     save(); renderNav();
   }
   // 1: tekrarda alternatif soru gelir, 2: sıra yine asıl soruda
-  function slip(st) { slipped = true; store.review[st.id] = onAlt ? 2 : 1; save(); renderNav(); }
+  function slip(st) { slipped = true; R.slip(store, st.id, onAlt); save(); renderNav(); }
 
   /* ---------- Menü ---------- */
   function closeNav() { document.body.classList.remove('nav-open'); $('#menu').setAttribute('aria-expanded', 'false'); }
@@ -63,7 +68,7 @@
     const nav = $('#nav'); nav.replaceChildren();
     const rv = reviewIds();
     const r = btn('Tekrar et', 'nav-item review' + (view && view.review ? ' on' : ''), openReview);
-    r.append(el('span', 'n', String(rv.length))); if (rv.length || (view && view.review)) nav.append(r);
+    r.append(el('span', 'n', String(rv.length))); if (rv.length || (view && view.review)) nav.append(r); else if (upcoming()) nav.append(el('p', 'soon later', upcoming()));
     // Yalnızca bir bölüm açık durur; ders değişince o dersin bölümü açılır.
     LAB.chapters.filter(c => !c.soon).forEach(c => {
       const open = openCh === c.no, h = el('h2');
@@ -83,7 +88,7 @@
     if (soon.length) { const p = el('p', 'soon', `${soon.length} bölüm daha yakında`); p.title = soon.map(c => `${c.no}. ${c.title}`).join('\n'); nav.append(p); }
     const reset = btn(resetArmed ? 'Emin misin? Hepsini sil' : 'İlerlemeyi sıfırla', 'reset', () => {
       if (!resetArmed) { resetArmed = true; renderNav(); $('.reset').focus(); return; }
-      resetArmed = false; store = { done: {}, review: {}, last: null }; save(); openLesson(lessons[0].id, 0);
+      resetArmed = false; store = { done: {}, review: {}, plan: {}, last: null }; save(); openLesson(lessons[0].id, 0);
     });
     reset.onblur = () => { if (resetArmed) setTimeout(() => { if (resetArmed) { resetArmed = false; renderNav(); } }, 200); };
     nav.append(reset);
@@ -99,9 +104,7 @@
     const box = $('#lesson'); box.replaceChildren();
     const wrap = el('div', 'col'); box.append(wrap);
     if (view.idx >= view.ids.length) return renderEnd(wrap);
-    const base = steps.get(view.ids[view.idx]);
-    onAlt = !!(view.review && base.alt && store.review[base.id] !== 2);
-    const st = onAlt ? { ...base, ...base.alt } : base;
+    const st = step;
 
     const pic = view.lesson && (st.banner || (view.idx === 0 && view.lesson.id === view.lesson.chapter.lessons[0].id && view.lesson.chapter.banner));
     if (pic) { const i = el('img', 'banner' + (view.lesson.kind === 'interactive' ? ' strip' : '')); i.src = pic; i.alt = ''; wrap.append(i); }
@@ -111,7 +114,7 @@
     if (view.review) head.append(el('p', 'sub', `${st.lesson.title} dersinden`));
     const dots = el('div', 'dots');
     view.ids.forEach((id, i) => {
-      const b = btn('', 'dot' + (i === view.idx ? ' on' : '') + (store.review[id] ? ' rev' : store.done[id] ? ' ok' : '') + (i && steps.get(id).practice && !steps.get(view.ids[i - 1]).practice ? ' first' : ''), () => go(i, true));
+      const b = btn('', 'dot' + (i === view.idx ? ' on' : '') + ((view.review ? R.due(store, id, R.today()) : store.review[id]) ? ' rev' : store.done[id] ? ' ok' : '') + (i && steps.get(id).practice && !steps.get(view.ids[i - 1]).practice ? ' first' : ''), () => go(i, true));
       b.setAttribute('aria-label', `Adım ${i + 1}`); b.title = `Adım ${i + 1}`;
       if (i === view.idx) b.setAttribute('aria-current', 'step');
       dots.append(b);
@@ -124,13 +127,14 @@
     if (st.teach) {
       const teach = el('div', 'teach'); teach.innerHTML = st.teach;
       // Tekrarda önce hatırlamayı dene: anlatım kapalı gelir.
-      if (view.review && st.question) { const d = el('details'); d.append(el('summary', '', 'Anlatımı göster'), teach); wrap.append(d); }
+      if (view.review) { const d = el('details'); d.append(el('summary', '', 'Anlatımı göster'), teach); wrap.append(d); }
       else wrap.append(teach);
     }
     const card = el('div', 'task'); card.id = 'task'; wrap.append(card);
     if (st.pairs) renderMatch(card, st); else if (st.order) renderOrder(card, st); else if (st.question) renderQuiz(card, st); else renderTask(card, st);
   }
 
+  const showOut = (card, st) => { if (st.output) card.append(el('pre', 'output', st.output)); };
   function feedback(card, kind, text) {
     const old = card.querySelector('.fb'); if (old) old.remove();
     if (!text) return;
@@ -181,7 +185,7 @@
   }
 
   function renderQuiz(card, st) {
-    card.append(el('p', 'ask', st.question));
+    showOut(card, st); card.append(el('p', 'ask', st.question));
     const list = el('div', 'opts'), order = shuffle(st.options);
     order.forEach(o => {
       const b = btn(o.t, 'opt', () => {
@@ -213,7 +217,7 @@
   }
 
   function onCommand(r) {
-    const st = view && steps.get(view.ids[view.idx]);
+    const st = view && step;
     if (!st || st.question || solved || !r.line.trim()) return;
     const c = LAB.context(shell, r), card = $('#task');
     if (st.check(c)) { solve(st); renderTask(card, st, ['good', st.why]); return; }
@@ -225,11 +229,12 @@
     const rv = reviewIds();
     if (view.lesson || !rv.length) { const f = el('div'); f.innerHTML = LAB.fig('son', 1520, 515, { gears: [[777, 265, 99]] }); wrap.append(f); }
     if (view.review) {
-      wrap.append(el('h1', '', rv.length ? 'Tur bitti' : 'Listede bir şey kalmadı'), el('p', '', rv.length ? `${rv.length} adım listede kaldı. İlk denemede ve çözüme bakmadan yapınca çıkarlar.` : 'Zorlandığın bütün adımları yardımsız çözdün.'));
+      wrap.append(el('h1', '', rv.length ? 'Tur bitti' : 'Bugünlük tekrar bitti'), el('p', '', rv.length ? `Bugün için ${rv.length} adım daha var.` : upcoming() ? upcoming() + '.' : 'Planlanmış tekrar kalmadı.'));
     } else {
       const mine = view.ids.filter(id => store.review[id]).length, left = view.ids.filter(id => !store.done[id]).length;
       wrap.append(el('h1', '', left ? 'Dersin sonuna geldin' : `${view.title} tamam`));
       wrap.append(el('p', '', (left ? `${left} adımı atladın. ` : '') + (mine ? `${mine} adımda zorlandın, tekrar listene eklendi.` : left ? '' : 'Bütün adımları yardımsız çözdün.')));
+      if (!left) wrap.append(el('p', '', 'Unutmaman için bu adımlar 1, 3, 7 ve 21 gün arayla yeniden sorulur.'));
     }
     const row = el('div', 'row'), i = view.lesson ? lessons.findIndex(l => l.id === view.lesson.id) : -1;
     const nx = view.lesson ? lessons[i + 1] : lessons.find(l => doneIn(l) < l.steps.length);

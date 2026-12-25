@@ -17,7 +17,8 @@ Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cev
 - Ders adımlardan oluşur: kısa anlatım, ardından bir terminal görevi veya quiz sorusu.
 - Görevler yazılan metne değil sonuca bakar.
 - Quizde yanlış cevap veya terminalde "Çözüm"e bakmak adımı tekrar listesine ekler. Terminalde serbest deneme yanlış sayılmaz.
-- Listedeki adım, yardımsız ve ilk denemede çözülünce listeden çıkar.
+- Yardımsız ve ilk denemede çözülen adım 1, 3, 7 ve 21 gün arayla yeniden sorulur, sonra listeden çıkar. Yanlışta sıra baştan başlar. Bir tur en fazla 12 adımdır.
+- Doğru şık en uzun şık olmamalıdır; test bu oranı bütün sorularda %40 ile sınırlar.
 - İlerleme tarayıcının localStorage alanında tutulur.
 
 ## Görünüm
@@ -28,6 +29,7 @@ Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon v
 |---|---|
 | `js/shell.js` | Simüle Linux: dosya sistemi, komutlar, man sayfaları |
 | `js/registry.js` | Bölüm kaydı ve görev kontrol yardımcıları |
+| `js/review.js` | Tekrar planı: aralıklar ve sıra |
 | `js/app.js` | Arayüz ve ilerleme |
 | `content/*.js` | Her bölüm için bir içerik dosyası |
 | `tests/run.js` | `node tests/run.js` |
@@ -54,7 +56,8 @@ Terminal adımı:
 Quiz adımı: `{ id, teach, question, options: [{ t: 'Şık', ok: true, why: 'Açıklama' }] }`
 
 - **Anlatım görseli:** `teach` içine `LAB.fig('ad', genişlik, yükseklik, { flow, labels, gears, blinks })` eklenir, `images/ad.jpg` dosyasını kullanır. Yazılar görselin içinde değil, `labels` ile verilir. Seçenekler `js/registry.js` içinde açıklanır.
-- **Alternatif soru:** quiz adımına `alt: { question, options }` eklenir. Tekrar listesinde önce bu gelir; o da yanlışsa sonraki turda asıl soru sorulur. Tekrarda anlatım kapalı gelir.
+- **Alternatif soru:** adıma `alt: { question, options }` eklenir. Terminal adımının alternatifi başka bir görev de olabilir: `alt: { task, hint, solution, why, check }`. Tekrarda önce bu gelir, sonraki tekrarlarda asıl soruyla dönüşümlü sorulur. Tekrarda anlatım kapalı gelir.
+- **Çıktı okuma:** quiz adımına veya alternatife `output: '...'` eklenir, sorunun üstünde komut çıktısı olarak görünür.
 - **Eşleştirme:** `{ id, question, pairs: [['sol', 'sağ']], why }`
 - **Sıralama:** `{ id, question, order: ['ilk', 'ikinci'], orderHint: 'Yanlışta gösterilir', why }`
 - **Pekiştirme:** ders sonundaki anlatımsız adımlara `practice: true` eklenir. Terminal görevi theory dersinde de kullanılabilir.

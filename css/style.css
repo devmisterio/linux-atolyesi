@@ -43,6 +43,7 @@ button:disabled { cursor: default; }
 .nav-item:focus-visible, .primary:focus-visible { outline-offset: -4px; }
 .primary:focus-visible { outline-color: var(--on-yellow); }
 .soon { margin: 16px 8px 0; color: var(--mute); font-size: 14px; }
+.soon.later { margin: 0 8px 12px; }
 .reset { margin: 22px 8px 0; padding: 4px 0; border: 0; color: var(--mute); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .warn { margin: 12px 8px; color: var(--warn); font-size: 13px; }
 
@@ -95,9 +96,9 @@ h1 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.25; color: var
 .teach .bars { align-items: center; margin: 0 0 14px; }
 .bars dd { display: flex; align-items: center; gap: 10px; padding-right: 60px; white-space: nowrap; }
 .bars i { flex: none; width: var(--p); height: 14px; background: var(--blue); transform-origin: left; }
-code, kbd, .teach pre { font-family: var(--mono); font-size: .9em; }
+code, kbd, .teach pre, .output { font-family: var(--mono); font-size: .9em; }
 code, kbd { background: var(--raise); padding: 1px 5px; }
-.teach pre { overflow-x: auto; margin: 0 0 12px; padding: 10px 14px; background: var(--term); color: var(--term-ink); line-height: 1.4; }
+.teach pre, .output { overflow-x: auto; margin: 0 0 12px; padding: 10px 14px; background: var(--term); color: var(--term-ink); line-height: 1.4; }
 
 .task { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .ask { margin: 0 0 12px; font-size: 17px; font-weight: 600; color: var(--strong); text-wrap: pretty; }

@@ -35,7 +35,7 @@ LAB.addChapter({
           question: '"ps aux | grep ssh" komutu bu alışkanlıklardan hangisini en iyi gösterir?',
           options: [
             { t: 'Küçük programları birbirine bağlamak', ok: true, why: 'ps process\'leri listeler, grep satır süzer. Pipe (|) birinin çıktısını ötekinin girdisi yapar.' },
-            { t: 'Ayarları metin dosyasında tutmak', why: 'Bu komut bir ayar dosyası okumuyor. İki programı birbirine bağlıyor.' },
+            { t: 'Ayarları düz metin dosyalarında tutmak', why: 'Bu komut bir ayar dosyası okumuyor. İki programı birbirine bağlıyor.' },
             { t: 'Her şeyi grafik arayüzle yapmak', why: 'Tam tersi: iş tamamen terminalde, iki küçük araçla yapılıyor.' }] },
         { id: 'str-fhs',
           alt: { question: "Bir servis dün gece çöktü. Ne olduğunu anlamak için ilk nereye bakarsın?", options: [
@@ -98,8 +98,8 @@ LAB.addChapter({
             { t: 'Yalnızca kernel sürümleri aynıysa', why: 'Bu komutlar kernel sürümünün birebir aynı olmasını gerektirmez.' }] },
         { id: 'dis-choose',
           alt: { question: "Arkadaşın günlük kullanım için Kali kurmak istiyor. En doğru yorum hangisi?", options: [
-            {t: "Kali günlük işlerde daha güvenlidir", why: "Kali test araçlarıyla gelir, bu onu daha güvenli bir masaüstü yapmaz."},
-            {t: "Ubuntu veya Mint gibi genel amaçlı bir distro daha uygun olur", ok: true, why: "Kali güvenlik testi için hazırlanır. Günlük kullanım için genel amaçlı bir distro daha rahattır."},
+            {t: "Kali günlük işlerde de en güvenli seçenektir", why: "Kali test araçlarıyla gelir, bu onu daha güvenli bir masaüstü yapmaz."},
+            {t: "Genel amaçlı bir distro daha uygun olur", ok: true, why: "Kali güvenlik testi için hazırlanır. Günlük kullanımda Ubuntu veya Mint daha rahattır."},
             {t: "Kali'de tarayıcı çalışmaz", why: "Çalışır. Sorun çalışmaması değil, amacının farklı olması."} ] },
           teach: '<p>Distro seçimi amaca bağlıdır:</p><table><tr><td>Sunucu</td><td>Debian, Ubuntu Server, Red Hat Enterprise Linux</td></tr><tr><td>Masaüstü</td><td>Ubuntu, Fedora, Linux Mint</td></tr><tr><td>Güvenlik testi</td><td>Kali Linux, Parrot OS</td></tr></table>',
           question: 'Güvenlik testlerinde Kali veya Parrot\'un tercih edilmesinin asıl nedeni ne?',
@@ -109,7 +109,7 @@ LAB.addChapter({
             { t: 'Üzerlerinde açık bulunamaz', why: 'Hiçbir distro için bu söylenemez. Onların da güncellenmesi gerekir.' }] },
         { id: 'dis-debian',
           alt: { question: "Ubuntu'da apt kullanmayı biliyorsun. Kali'ye geçince paket kurmayı yeniden öğrenmen gerekir mi?", options: [
-            {t: "Hayır, ikisi de Debian tabanlı ve apt kullanır", ok: true, why: "Ortak köken burada işe yarar: aynı araç, aynı .deb biçimi."},
+            {t: "Hayır, ikisi de apt kullanır", ok: true, why: "İkisi de Debian tabanlıdır. Ortak köken burada işe yarar: aynı araç, aynı .deb biçimi."},
             {t: "Evet, Kali dnf kullanır", why: "dnf Fedora ve Red Hat ailesindedir."},
             {t: "Evet, Kali'de paket yöneticisi yoktur", why: "Vardır: apt."} ] },
           teach: '<p>Distro\'lar birbirinden türer. Ubuntu, Kali ve Parrot <b>Debian</b> tabanlıdır. Bu yüzden <code>.deb</code> paketleri ve <code>apt</code> hepsinde tanıdık gelir.</p><div class="family"><b>Debian</b><ul><li>Ubuntu</li><li>Kali</li><li>Parrot</li></ul></div><p>Debian kararlılığıyla bilinir: paketler uzun süre test edilir, bu yüzden en yeni sürümler geç gelebilir.</p>',
@@ -117,7 +117,7 @@ LAB.addChapter({
           options: [
             { t: 'Her programın en yeni sürümünü ilk gün verir', why: 'Bu rolling release distro\'lara benzer, örneğin Arch. Debian stable bunun tersini yapar.' },
             { t: 'Hiç güncelleme gerektirmez', why: 'Güvenlik güncellemeleri her sunucuda gerekir.' },
-            { t: 'Sürümleri sabit tutup güvenlik düzeltmesi verir', ok: true, why: 'Davranış beklenmedik biçimde değişmez, ama güvenlik düzeltmeleri gelmeye devam eder.' }] },
+            { t: 'Sürümleri sabit tutar, açıkları düzeltir', ok: true, why: 'Davranış beklenmedik biçimde değişmez, ama güvenlik düzeltmeleri gelmeye devam eder.' }] },
         { id: 'dis-lts',
           alt: { question: "Sunucu için iki sürüm var: 9 ay destekli yeni sürüm ve 5 yıl destekli LTS. Neden çoğunlukla LTS seçilir?", options: [
             {t: "LTS her zaman daha hızlıdır", why: "LTS hızla değil, destek süresiyle ilgilidir."},
@@ -144,7 +144,7 @@ LAB.addChapter({
           wrong: c => c.used('uname') && 'Kernel satırında Ubuntu geçiyor ama LTS olup olmadığı yazmıyor. /etc/os-release dosyasını oku.' },
         { id: 'pra-support', practice: true, question: 'Az önceki sunucuda Ubuntu 20.04 LTS var. Nisan 2020\'de çıktı ve standart desteği beş yıl. 2026\'nın sonunda ne önerirsin?',
           options: [
-            { t: 'LTS olduğu için bir şey yapmaya gerek yok', why: 'LTS sonsuz destek demek değildir. Beş yıl 2025\'te doldu.' },
+            { t: 'LTS olduğu için şimdilik bir şey yapmaya gerek yok', why: 'LTS sonsuz destek demek değildir. Beş yıl 2025\'te doldu.' },
             { t: 'Hemen kapatılmalı, artık çalışamaz', why: 'Çalışmaya devam eder. Doğru adım planlı bir geçiştir.' },
             { t: 'Standart destek bitti, yükseltme planlanmalı', ok: true, why: 'Destek 2025\'te doldu. Yükseltmek veya geçiş bitene kadar Ubuntu\'nun ücretli ya da kişisel kullanımda ücretsiz uzatılmış desteğini almak gerekir.' }] }
       ]
@@ -173,7 +173,7 @@ LAB.addChapter({
           options: [
             { t: 'Komutlarını hangi programın yorumladığını', ok: true, why: 'Bash bir shell\'dir. Hangi distro\'da ve hangi terminalde olduğu ayrı konudur.' },
             { t: 'Hangi Linux dağıtımını kullandığını', why: 'Bash çok sayıda distro\'da, hatta macOS\'ta da bulunur.' },
-            { t: 'Hangi terminal penceresini kullandığını', why: 'Aynı terminal penceresinde Bash de Zsh de çalışabilir.' }] },
+            { t: 'Terminal penceresini hangi programın açtığını', why: 'Aynı terminal penceresinde Bash de Zsh de çalışabilir.' }] },
         { id: 'she-why',
           alt: { question: "Ekranı ve grafik arayüzü olmayan bir sunucuyu nasıl yönetirsin?", options: [
             {t: "Önce grafik arayüz kurmak gerekir", why: "Gerekmez, hatta sunucularda çoğu zaman özellikle kurulmaz."},
@@ -183,7 +183,7 @@ LAB.addChapter({
           question: '200 sunucunun kernel sürümünü öğrenmen gerekiyor. Shell burada ne kazandırır?',
           options: [
             { t: 'Komut daha güzel görünür', why: 'Görünüm burada bir işe yaramaz. Sorun aynı işi 200 kez yapmak.' },
-            { t: 'Sunucuların parolalarına gerek kalmaz', why: 'Shell erişim yetkisinin yerini tutmaz. Her sunucuya yetkin olmalı.' },
+            { t: 'Sunuculara bağlanmak için parola gerekmez', why: 'Shell erişim yetkisinin yerini tutmaz. Her sunucuya yetkin olmalı.' },
             { t: 'İşi bir script ile tekrar ettirebilirsin', ok: true, why: 'Tek sunucuda çalışan komutu döngüye koyarsın. Elle 200 kez tıklamazsın.' }] },
         { id: 'she-mux',
           alt: { question: "Tek SSH bağlantısında hem log izlemek hem komut yazmak istiyorsun. tmux ne sağlar?", options: [
@@ -194,7 +194,7 @@ LAB.addChapter({
           question: 'SSH ile uzun bir işlem başlattın ve bağlantın koptu. İşlem tmux içindeyse ne olur?',
           options: [
             { t: 'İşlem bağlantıyla birlikte durur', why: 'tmux dışında başlatsaydın büyük olasılıkla böyle olurdu.' },
-            { t: 'Sunucuda sürer, bağlanıp tmux oturumuna dönersin', ok: true, why: 'tmux oturumu sunucuda yaşar. Senin bağlantın yalnızca ona bakan bir penceredir.' },
+            { t: 'Sunucuda çalışmayı sürdürür', ok: true, why: 'Yeniden bağlanıp tmux oturumuna dönersin. tmux oturumu sunucuda yaşar. Senin bağlantın yalnızca ona bakan bir penceredir.' },
             { t: 'İşlem senin bilgisayarına taşınır', why: 'Process baştan beri sunucuda çalışıyor, yer değiştirmez.' }] },
         { id: 'pra-tools', practice: true, question: 'Kavramları görevleriyle eşleştir.',
           pairs: [['Terminal', 'Shell\'i içinde gördüğün pencere'], ['Bash', 'Yazdığın komutları yorumlayan program'], ['tmux', 'Tek terminalde birden çok pencere ve bölme'], ['SSH', 'Uzaktaki makineye bağlantı']],

@@ -18,7 +18,7 @@ Klasördeki `index.html` dosyasını Chrome, Edge veya Firefox ile aç.
 
 - **Simüle terminal:** Komutlar gerçek sisteme dokunmaz. Yalnızca uygulamaya eklenmiş komutları tanır, listesi için terminale `help` yaz.
 - **Görevler ve sorular:** Terminal görevlerinde yazdığın metne değil, sonuca bakılır.
-- **Tekrar listesi:** Yanlış cevapladığın veya çözümüne baktığın adımlar burada birikir, ilk denemede yardımsız çözünce çıkar.
+- **Tekrar listesi:** Yanlış cevapladığın veya çözümüne baktığın adımlar hemen listeye girer. Yardımsız çözdüklerin 1, 3, 7 ve 21 gün arayla, çoğu zaman farklı bir soruyla yeniden sorulur.
 - **İlerleme:** Kullandığın tarayıcıda saklanır, başka bilgisayara taşınmaz.
 
 ## Bölümler

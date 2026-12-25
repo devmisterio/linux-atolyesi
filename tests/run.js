@@ -39,16 +39,24 @@ for (const l of lessons) {
   for (const st of l.steps) {
     t(st.id + ' benzersiz', () => { assert(!ids.has(st.id)); ids.add(st.id); });
     t(st.id + ' anlatım veya pekiştirme', () => assert(st.teach || st.practice));
+    const quiz = q => { assert(q.question); assert.equal(q.options.filter(o => o.ok).length, 1); assert(q.options.every(o => o.t && o.why)); assert.equal(new Set(q.options.map(o => o.t)).size, q.options.length); };
     if (st.question) {
-      const quiz = q => { assert(q.question); assert.equal(q.options.filter(o => o.ok).length, 1); assert(q.options.every(o => o.t && o.why)); assert.equal(new Set(q.options.map(o => o.t)).size, q.options.length); };
       t(st.id + ' soru', () => {
         if (st.pairs) { assert(st.pairs.length > 2 && st.why); [0, 1].forEach(k => assert.equal(new Set(st.pairs.map(p => p[k])).size, st.pairs.length)); }
         else if (st.order) assert(st.order.length > 2 && new Set(st.order).size === st.order.length && st.why && st.orderHint);
         else quiz(st);
       });
-      if (l.kind === 'theory' && !st.practice) t(st.id + ' alternatif', () => { quiz(st.alt); assert.notEqual(st.alt.question, st.question); });
+      if (!st.practice) t(st.id + ' alternatif', () => { quiz(st.alt); assert.notEqual(st.alt.question, st.question); });
       continue;
     }
+    if (st.alt) t(st.id + ' alternatif', () => {
+      if (st.alt.question) { quiz(st.alt); return; }
+      const a = { ...st.alt, id: st.id }, go = line => { const s = start(a); return !!a.check(LAB.context(s, s.run(line))); };
+      ['task', 'hint', 'solution', 'why'].forEach(k => assert(a[k], k)); assert.notEqual(a.task, st.task);
+      assert(go(a.solution), 'çözüm geçmiyor');
+      ['help', 'yokboyle', 'echo ' + a.solution.replace(/[&|;$]/g, '')].forEach(w => assert(!go(w), w));
+      if (a.wrong) ['ls', 'ps', 'ss', 'uname', 'cd /', 'man id'].forEach(w => { const s = start(a); a.wrong(LAB.context(s, s.run(w))); });
+    });
     const tryIt = (s, line) => !!st.check(LAB.context(s, s.run(line)));
     t(st.id + ' alanlar', () => ['task', 'hint', 'solution', 'why'].forEach(k => assert(st[k], k)));
     t(st.id + ' çözüm tek başına geçer', () => assert(tryIt(start(st), st.solution)));
@@ -61,9 +69,34 @@ for (const l of lessons) {
 /* Farklı doğru çözümler ve sık hatalar */
 const step = id => lessons.flatMap(l => l.steps).find(s => s.id === id);
 const passes = (id, line) => { const s = start(step(id)); return !!step(id).check(LAB.context(s, s.run(line))); };
-[['pro-cd', 'cd ../../etc'], ['pro-root', 'sudo su'], ['pro-ps1', 'echo "$PS1"'], ['pro-custom', "export PS1='\\t \\$ '"], ['hel-hidden', 'ls -lA'], ['hel-hidden', 'ls --all ~'], ['hel-size', 'ls --sort=size'], ['hel-size', 'ls -lhS'], ['hel-apropos', 'man -k password'], ['hel-section', 'man 5 passwd | cat'], ['sys-whoami', 'id -un'], ['sys-whoami', 'echo $USER'], ['sys-id', 'groups'], ['sys-host', 'uname -n'], ['sys-host', 'cat /etc/hostname'], ['sys-uname', 'uname -a'], ['sys-uname', 'cat /proc/version'], ['sys-ps', 'ps -ef'], ['sys-ps', 'ps -e'], ['sys-ps', 'ps aux | grep sshd'], ['sys-ip', 'ip addr show eth0'], ['sys-ip', 'ifconfig'], ['sys-ip', 'hostname -I'], ['sys-ss', 'netstat -tln'], ['sys-ss', 'sudo ss -tlnp'], ['sys-env', 'echo $SHELL'], ['sys-env', 'env | grep SHELL'], ['sce-who', 'groups'], ['pra-ls-root', 'cd / && ls -l'], ['pra-daemon', 'ps -ef'], ['pra-myshell', 'env'], ['pra-osrelease', 'grep PRETTY /etc/os-release']]
+[['pro-cd', 'cd ../../etc'], ['pro-root', 'sudo su'], ['pro-ps1', 'echo "$PS1"'], ['pro-custom', "export PS1='\\t \\$ '"], ['hel-hidden', 'ls -lA'], ['hel-hidden', 'ls --all ~'], ['hel-size', 'ls --sort=size'], ['hel-size', 'ls -lhS'], ['hel-apropos', 'man -k password'], ['hel-section', 'man 5 passwd | cat'], ['sys-whoami', 'id -un'], ['sys-whoami', 'echo $USER'], ['sys-id', 'groups'], ['sys-host', 'uname -n'], ['sys-host', 'cat /etc/hostname'], ['sys-uname', 'uname -a'], ['sys-uname', 'cat /proc/version'], ['sys-ps', 'ps -ef'], ['sys-ps', 'ps -e'], ['sys-ps', 'ps aux | grep sshd'], ['sys-ip', 'ip addr show eth0'], ['sys-ip', 'ifconfig'], ['sys-ip', 'hostname -I'], ['sys-ss', 'netstat -tln'], ['sys-ss', 'sudo ss -tlnp'], ['sys-env', 'echo $SHELL'], ['sys-env', 'env | grep SHELL'], ['sce-who', 'groups'], ['pra-ls-root', 'cd / && ls -l'], ['pra-daemon', 'ps -ef'], ['pra-myshell', 'env'], ['pra-osrelease', 'grep PRETTY /etc/os-release'], ['pra-home', 'cd ~'], ['pra-grephelp', 'ls --help | grep -i rev'], ['pra-newest', 'ls -l --sort=time'], ['pra-newest', 'ls -lat | grep -v bash'], ['pra-envpath', 'echo $PATH'], ['pra-envpath', 'printenv PATH'], ['pra-rootprocs', 'ps aux | grep ^root'], ['pra-rootprocs', 'ps -ef | grep root'], ['pra-depoip', 'hostname -I'], ['pra-depodb', 'ps aux']]
   .forEach(([id, l]) => t(`${id} "${l}" geçer`, () => assert(passes(id, l))));
-[['hel-size', 'ls -l'], ['hel-size', 'ls -lSr'], ['hel-section', 'man passwd'], ['sys-ps', 'ps'], ['sys-ss', 'ss -t'], ['sys-ss', 'ss -tl'], ['sys-uname', 'uname'], ['pro-custom', 'PS1=\\t'], ['sys-uname', 'echo 6.1.0-18-amd64'], ['pro-ps1', 'echo PS1'], ['pra-ls-root', 'ls'], ['pra-ls-root', 'ls /etc'], ['pra-daemon', 'ps'], ['pra-myshell', 'cat /etc/shells'], ['pra-osrelease', 'uname -a'], ['pra-lts', 'uname -a']]
+[['hel-size', 'ls -l'], ['hel-size', 'ls -lSr'], ['hel-section', 'man passwd'], ['sys-ps', 'ps'], ['sys-ss', 'ss -t'], ['sys-ss', 'ss -tl'], ['sys-uname', 'uname'], ['pro-custom', 'PS1=\\t'], ['sys-uname', 'echo 6.1.0-18-amd64'], ['pro-ps1', 'echo PS1'], ['pra-ls-root', 'ls'], ['pra-ls-root', 'ls /etc'], ['pra-daemon', 'ps'], ['pra-myshell', 'cat /etc/shells'], ['pra-osrelease', 'uname -a'], ['pra-lts', 'uname -a'], ['pra-home', 'cd /'], ['pra-sudocat', 'cat /root/not.txt'], ['pra-sudocat', 'sudo -i'], ['pra-grephelp', 'ls --help'], ['pra-newest', 'ls -ltr'], ['pra-newest', 'ls -l'], ['pra-envpath', 'env'], ['pra-rootprocs', 'ps aux'], ['pra-depodb', 'ps']]
   .forEach(([id, l]) => t(`${id} "${l}" geçmez`, () => assert(!passes(id, l))));
+/* Doğru şık uzunluğundan tahmin edilememeli: rastgele oran üçte birdir */
+t('şık dengesi', () => {
+  const qs = lessons.flatMap(l => l.steps).flatMap(s => [s, s.alt]).filter(q => q && q.options);
+  const long = qs.filter(q => { const ok = q.options.find(o => o.ok); return q.options.every(o => o === ok || o.t.length < ok.t.length); });
+  assert(long.length / qs.length <= 0.4, `${long.length}/${qs.length} soruda doğru şık en uzun: ${long.map(q => q.id || q.question).join(' | ')}`);
+});
+
+/* Tekrar planı */
+const R = LAB.review, empty = () => ({ done: {}, review: {}, plan: {} });
+t('tekrar aralıkları 1, 3, 7, 21 gün', () => {
+  const s = empty(); let day = 100; const gaps = [];
+  R.pass(s, 'a', day, false);
+  while (s.plan.a[1] !== null) { gaps.push(s.plan.a[1] - day); assert(!R.due(s, 'a', s.plan.a[1] - 1)); day = s.plan.a[1]; assert(R.due(s, 'a', day)); R.pass(s, 'a', day, true); }
+  assert.deepEqual(gaps, R.GAPS); assert(!R.due(s, 'a', day + 1000));
+});
+t('zorlanılan adım hemen gelir ve baştan başlar', () => {
+  const s = empty(); s.plan.a = [3, 200]; R.slip(s, 'a', false); assert(R.due(s, 'a', 100)); assert(R.useAlt(s, 'a'));
+  R.slip(s, 'a', true); assert(!R.useAlt(s, 'a')); R.pass(s, 'a', 100, true); assert(!s.review.a); assert.deepEqual(s.plan.a, [0, 101]);
+});
+t('ders içinde çözmek planı değiştirmez', () => { const s = empty(); s.plan.a = [1, 90]; R.pass(s, 'a', 100, false); assert.deepEqual(s.plan.a, [1, 90]); });
+t('erken tekrar aralığı uzatmaz', () => { const s = empty(); s.plan.a = [1, 110]; R.pass(s, 'a', 100, true); assert.deepEqual(s.plan.a, [1, 110]); });
+t('liste sırası', () => { const s = empty(); s.plan = { a: [0, 99], b: [0, 90], c: [0, 101] }; s.review.d = 1; assert.deepEqual(R.list(s, ['a', 'b', 'c', 'd'], 100), ['d', 'b', 'a']); });
+t('eski ilerleme günlere dağıtılır', () => { const s = empty(), ids2 = [...Array(25).keys()].map(i => 's' + i); ids2.forEach(i => { s.done[i] = true; }); s.review.s0 = 1; R.adopt(s, ids2, 100); assert(!s.plan.s0); assert.equal(R.list(s, ids2, 101).length, 11); assert.deepEqual(R.next(s, ids2, 100), { days: 1, count: 10 }); });
+t('gün yerel saatle değişir', () => { const d = new Date(2026, 11, 25, 23, 59), e = new Date(2026, 11, 26, 0, 1); assert.equal(R.today(e) - R.today(d), 1); });
+
 console.log(`${n - bad}/${n} test geçti, ${ids.size} adım`);
 process.exit(bad ? 1 : 0);
