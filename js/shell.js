@@ -1,6 +1,6 @@
 // Simüle Linux: makineler, dosya sistemi, bash benzeri ayrıştırıcı ve komutlar.
 (function (root) {
-  const { MAN, EXTRA, page, help, apropos } = root.LabMan;
+  const { MAN, EXTRA, page, help, apropos, sections } = root.LabMan;
   const T = s => new Date(s).getTime();
   const D0 = T('2026-11-03T09:12:00');
 
@@ -332,7 +332,12 @@
           const pipe = [{ words: [], redir: [] }]; let sep = null;
           for (; i < toks.length; i++) {
             const t = toks[i], cur = pipe[pipe.length - 1];
-            if (t.raw !== undefined) { cur.words.push(t.raw); continue; }
+            if (t.raw !== undefined) {
+              // Tırnaksız parantez bash'in kendi söz dizimidir
+              const bare = t.raw.replace(/'[^']*'|"(?:\\.|[^"\\])*"|\\./g, '').match(/[()]/);
+              if (bare && !/\$\(|=\(/.test(t.raw)) throw new ShellError(`bash: syntax error near unexpected token \`${bare[0]}'`);
+              cur.words.push(t.raw); continue;
+            }
             if (t.op === '|') { pipe.push({ words: [], redir: [] }); continue; }
             if (t.op === '2>&1') { cur.redir.push([t.op]); continue; }
             if (['>', '>>', '2>', '2>>', '<'].includes(t.op)) {
@@ -411,7 +416,8 @@
         if (typeof v === 'string') r.out = v; else if (v) r = { ...r, ...v };
       } catch (e) {
         if (!(e instanceof ShellError)) throw e;
-        r = { out: '', err: e.message + '\n', code: e.code || 1 };
+        // ls, grep ve sort hatada 2 ile çıkar; grep'te 1 "eşleşme yok" demektir
+        r = { out: '', err: e.message + '\n', code: e.code || (['ls', 'grep', 'sort'].includes(name) ? 2 : 1) };
       }
       if (r.ran) { res.ran.push(...r.ran); delete r.ran; }
       res.ran.push({ name, args, ...r });
@@ -438,7 +444,7 @@
   }
 
   /* ---------- Komutlar ---------- */
-  const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
+  const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
   const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
   // GNU ls gibi hep yukarı yuvarlar: 5140K -> 5.1M
   const human = b => { let u = 0; while (b >= 1024 && u < 4) { b /= 1024; u++; } return !u ? String(b) : (b <= 9.9 ? (Math.ceil(b * 10) / 10).toFixed(1) : Math.ceil(b)) + ' KMGT'[u]; };
@@ -483,8 +489,8 @@
   const commands = {
     ls(sh, args, { tty }) {
       // Gerçek ls'te olan ama burada bulunmayan seçenek "invalid option" sayılmaz
-      const odd = args.filter(a => /^-\w+$/.test(a)).join('').match(/[bBcCDfFgGHiIkLmnNopqQsTuUvwxXZ]/);
-      if (odd) throw new ShellError(`Simülasyon: ls -${odd[0]} gerçek Linux'ta var, burada henüz yok.`);
+      const odd = args.filter(a => /^-\w+$/.test(a)).join('').match(/[^-aAdhlrRSt1]/);
+      if (odd && /[bBcCDfFgGHiIkLmnNopqQsTuUvwxXZ]/.test(odd[0])) throw new ShellError(`Simülasyon: ls -${odd[0]} gerçek Linux'ta var, burada henüz yok.`);
       // --sort=KELİME: size ve time çalışır, diğer geçerli kelimeler yalnızca gerçek sistemde
       for (const a of args) {
         if (a === '--sort') throw new ShellError("ls: option '--sort' requires an argument\nTry 'ls --help' for more information.");
@@ -574,12 +580,28 @@
     man(sh, args, { tty, res }) {
       if (args[0] === '-k' || args[0] === '--apropos') return commands.apropos(sh, args.slice(1));
       if (args[0] === '-f' || args[0] === '--whatis') return commands.whatis(sh, args.slice(1));
-      const sec = /^[1-8]$/.test(args[0]) && args[1] ? +args[0] : null, name = sec ? args[1] : args[0];
-      if (!name) throw new ShellError("What manual page do you want?\nFor example, try 'man man'.");
-      const p = page(name, sec);
-      if (!p) throw Object.assign(new ShellError(`No manual entry for ${name}${sec ? ` in section ${sec}` : ''}` + (MAN[name] && MAN[name].builtin ? `\n(${name} bash'in içinde yerleşik bir komut. "${name} --help" dene.)` : REAL.includes(name) ? '\n(Simülasyon: bu sayfa gerçek Linux\'ta var, burada henüz yok.)' : '')), { code: 16 });
-      if (tty) { res.pager = { title: `${name}(${p.sec})`, text: p.text }; return { out: '', page: p.text }; }
-      return p.text + '\n';
+      let sec = null, all = false; const names = [];
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i], m = /^(?:-[sS]|--sections?=)(.+)$/.exec(a);
+        if (m) sec = m[1];
+        else if (a === '-s' || a === '-S') { if (!args[i + 1]) throw new ShellError(`man: option requires an argument -- '${a[1]}'\nTry 'man --help' or 'man --usage' for more information.`); sec = args[++i]; }
+        else if (a === '-a' || a === '--all') all = true;
+        else if (/^--./.test(a)) throw new ShellError(`man: unrecognized option '${a}'\nTry 'man --help' or 'man --usage' for more information.`);
+        else if (/^-./.test(a)) throw new ShellError(`man: invalid option -- '${a[1]}'\nTry 'man --help' or 'man --usage' for more information.`);
+        else if (!sec && !names.length && /^[1-9]$/.test(a)) sec = a;
+        else names.push(a);
+      }
+      if (!names.length) throw new ShellError(sec ? `What manual page do you want from section ${sec}?` : "What manual page do you want?\nFor example, try 'man man'.");
+      // passwd.5 ve "passwd(5)" yazımları da bölüm seçer
+      const pages = [], err = names.map(w => {
+        const m = sec ? null : /^(.+?)(?:\.([1-9])|\(([1-9])\))$/.exec(w), name = m ? m[1] : w, s = sec || (m && (m[2] || m[3]));
+        const found = (s ? s.split(/[:,]/).map(Number) : all ? sections(name) : [null]).map(n => page(name, n)).filter(Boolean);
+        pages.push(...(all ? found : found.slice(0, 1)).map(p => ({ name, ...p })));
+        return found.length ? '' : `No manual entry for ${name}${s ? ` in section ${s}` : ''}` + (MAN[name] && MAN[name].builtin ? `\n(${name} bash'in içinde yerleşik bir komut. "${name} --help" dene.)` : REAL.includes(name) ? '\n(Simülasyon: bu sayfa gerçek Linux\'ta var, burada henüz yok.)' : '') + '\n';
+      }).join('');
+      const text = pages.map(p => p.text).join('\n\n\n'), code = err ? 16 : 0;
+      if (tty && text) { res.pager = { title: pages.map(p => `${p.name}(${p.sec})`).join(', '), text }; return { out: '', err, code, page: text }; }
+      return { out: text && text + '\n', err, code };
     },
     apropos(sh, args) {
       let sections = null; const left = [];
@@ -663,6 +685,8 @@
       return `COMMAND    PID USER     FD   TYPE NAME\nbash      1311 ${sh.m.user.name.padEnd(8)} cwd  DIR  ${sh.cwd}\nbash      1311 ${sh.m.user.name.padEnd(8)} txt  REG  /usr/bin/bash\nbash      1311 ${sh.m.user.name.padEnd(8)} 0u   CHR  /dev/pts/0\n`;
     },
     grep(sh, args, { stdin }) {
+      const odd = args.filter(a => /^-\w+$/.test(a)).join('').match(/[^-ivncEh]/);
+      if (odd && /[abdefoqrsuwxyzABCDFGHILmPRTUVZl]/.test(odd[0])) throw new ShellError(`Simülasyon: grep -${odd[0]} gerçek Linux'ta var, burada henüz yok.`);
       const { f, rest } = opts('grep', args, 'ivncEh', { 'no-filename': 'h', 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
       if (!rest.length) throw new ShellError("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.");
       let re; try { re = new RegExp(grepPattern(rest[0], f.has('E')), f.has('i') ? 'i' : ''); } catch (e) { throw e instanceof ShellError ? e : new ShellError('grep: Invalid regular expression'); }
@@ -790,6 +814,18 @@
       if (args[0] && !/^\d+$/.test(args[0])) throw new ShellError(`bash: history: ${args[0]}: numeric argument required`);
       const all = sh.past().map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`);
       return all.slice(args[0] ? Math.max(0, all.length - args[0]) : 0).join('');
+    },
+    // Komut bash'in içinde mi, ayrı bir program mı: yardımı help'te mi man'de mi aranacağını söyler
+    type(sh, args) {
+      const { f, rest } = opts('type', args, 'at', {}); let out = '', err = '', miss = false;
+      rest.forEach(n => {
+        const cmd = Object.hasOwn(commands, n), extra = EXTRA.find(x => x[0] === n && x[1] !== 5 && x[1] !== 3), inside = n === 'alias' || (cmd && MAN[n].builtin), both = n === 'echo' || n === 'pwd', kinds = [];
+        if (inside || both) kinds.push(['builtin', `${n} is a shell builtin`]);
+        if (!inside && (cmd || extra || REAL.includes(n))) { const p = `/usr/${(cmd ? MAN[n].sec : extra && extra[1]) === 8 ? 's' : ''}bin/${n}`; kinds.push(['file', `${n} is ${p}`]); }
+        if (!kinds.length) { if (!f.has('t')) err += `bash: type: ${n}: not found\n`; miss = true; return; }
+        out += (f.has('a') ? kinds : kinds.slice(0, 1)).map(x => x[f.has('t') ? 0 : 1] + '\n').join('');
+      });
+      return { out, err, code: miss ? 1 : 0 };
     },
     help: (sh, [name]) => {
       if (name && !(Object.hasOwn(MAN, name) && MAN[name].builtin)) throw new ShellError("bash: help: no help topics match `" + name + "'.  Try `help help' or `man -k " + name + "' or `info " + name + "'.");

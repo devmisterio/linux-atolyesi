@@ -129,6 +129,8 @@
     if (c.used('man')) return `Bu adımda ${cmd} komutunun kılavuzunu aç.`;
     if (new RegExp('^' + cmd + '\\b').test(l)) return `Komutu çalıştırdın. Kılavuzu için başına man yaz.`;
   };
+  // Man açıklamalarında arama yapıldı mı: man -f ve düz man sayılmaz
+  const searched = c => c.ran.some(x => x.name === 'apropos' || (x.name === 'man' && ['-k', '--apropos'].includes(x.args[0])));
   // apropos görevlerinde yapılan hataya göre ipucu. found: aranan satır, miss: sonuç var ama komut yoksa
   const aproposHint = (c, miss) => {
     const l = c.line.trim(), a = (/^(?:apropos|man\s+(?:-k|--apropos))\s+(.*)/.exec(l) || [])[1];
@@ -140,11 +142,29 @@
     if (/^man\b/.test(l) && a === undefined) return 'man sayfanın adını ister, sen ise adı bilmiyorsun. Açıklamalarda arayan komut apropos.';
     if (/^help\b/.test(l)) return 'help yalnızca bash\'in kendi komutlarını anlatır. Man açıklamalarında arayan komut apropos.';
     if (a === undefined) return 'Adını bilmediğin komutu bulmak için man açıklamalarında ara: apropos ve bir kelime.';
-    if (/[çğıöşüÇĞİÖŞÜ]|parola|sifre|kopya|dosya|degis|kullanici/i.test(a)) return 'Man açıklamaları İngilizce. Aynı kelimenin İngilizcesini dene.';
+    if (/[çğıöşüÇĞİÖŞÜ]|parola|sifre|kopya|dosya|degis|kullanici|dizin|klas/i.test(a)) return 'Man açıklamaları İngilizce. Aynı kelimenin İngilizcesini dene.';
     if (/^["'].*\s.*["']/.test(a) && c.err) return 'Tırnak içindeki sözler yan yana, aynen aranır. Tek kelimeyle dene.';
     if (/\s-?-?a(nd)?\b|^-a/.test(' ' + a) && c.err) return '-a bütün kelimelerin birlikte geçmesini ister. Tek kelimeyle dene.';
     if (c.err.includes('nothing appropriate')) return 'Bu kelime hiçbir açıklamada geçmiyor. Yazımı kontrol et ya da daha sık kullanılan bir kelime seç.';
     return miss;
+  };
+  // Man bölümü görevlerinde yapılan hataya göre ipucu
+  const sectionHint = (c, name) => {
+    const l = c.line.trim(), w = l.split(/\s+/);
+    if (/^man\s+\w+\(\d\)/.test(l)) return 'Tırnaksız parantez bash için özel bir işarettir. Bölüm numarasını addan önce yaz.';
+    if (new RegExp('^man\\s+' + name + '\\s+\\d$').test(l)) return 'Sıra ters: önce bölüm numarası, sonra ad.';
+    if (/^man\s+\d$/.test(l)) return 'Bölümü seçtin ama sayfanın adını yazmadın.';
+    if (/^man\s+\d[a-z]/.test(l)) return 'Numara ile ad arasına boşluk koy.';
+    if (/^man\s+-\d/.test(l)) return 'Bölüm numarası tiresiz yazılır.';
+    if (/^man\s+(\d\s+)?\/etc\//.test(l)) return `Dosyanın yolunu değil, sayfanın adını yaz: ${name}.`;
+    if (/^\d\s+man\b/.test(l)) return 'Önce komut gelir: man, sonra numara, sonra ad.';
+    if (w[0] === 'man' && w.length > 1 && w[w.length - 1] !== name && w[w.length - 1].toLowerCase() === name) return 'Sayfanın adı küçük harfle yazılır.';
+    if (new RegExp('^man\\s+' + name + '$').test(l)) return `Bu, ${name} komutunun sayfası. Sana dosyanın biçimi gerekiyor, bölüm numarasını ekle.`;
+    if (new RegExp('^man\\s+(-[sS]\\s*)?[1-9]\\s+' + name + '$').test(l)) return 'Bu numara başka bir bölümün. Tabloda dosya biçimlerinin numarasına bak.';
+    if (/^man\s+(-[sS]\s*)?5\s/.test(l)) return `Bölüm doğru ama ad farklı. Sayfanın adı: ${name}.`;
+    if (/^(cat|head|tail|less)\b.*passwd/.test(l)) return 'Dosyanın içini gördün. Alanların ne anlama geldiğini man sayfası anlatır.';
+    if (/^(whatis|apropos)\b|^man\s+-[kf]\b/.test(l)) return 'Bölümleri gördün. Şimdi dosya biçimini anlatan bölümün numarasıyla sayfayı aç.';
+    return manHint(c, name);
   };
   // PS1'e değer verirken yapılan hataya göre ipucu
   const ps1Hint = c => {
@@ -423,58 +443,102 @@
           { id: 'hel-apropos', banner: 'images/miknatis.jpg',
             alt: { task: 'Dosya kopyalayan komutun adını unuttun. Man açıklamalarında arayarak bul.', hint: 'Kopyalamanın İngilizcesiyle ara.', solution: 'apropos copy',
             why: 'cp (1): "copy files and directories".',
-            check: c => c.used('apropos', 'man') && /^cp \(1\)/m.test(c.out),
+            check: c => searched(c) && /^cp \(1\)/m.test(c.out),
             wrong: c => aproposHint(c, 'Sonuçlarda kopyalama komutu yok. İngilizce fiili dene.') },
             teach: '<p>Komutun adını bilmiyorsan man işe yaramaz. Her man sayfasının tek satırlık bir açıklaması vardır. <code>apropos &lt;kelime&gt;</code> kelimeyi sayfa adlarında ve bu açıklamalarda arar. Açıklamalar İngilizce olduğu için İngilizce ara.</p><p>Birden çok kelime yazarsan herhangi biri geçen sayfalar gelir. <code>-a</code> eklersen yalnızca hepsi geçenler kalır.</p>',
             task: 'Kullanıcı parolasını değiştiren komutun adını bilmiyorsun. apropos ile bul.',
             hint: 'Parolanın İngilizcesiyle ara.', solution: 'apropos password',
             why: 'passwd (1): "change user password". Aynı aramayı man -k password ile de yapabilirsin. Gerçek sistemde hiçbir arama sonuç vermiyorsa man dizini henüz oluşmamıştır: sudo mandb.',
-            check: c => c.used('apropos', 'man') && /^passwd \(1\)/m.test(c.out),
+            check: c => searched(c) && /^passwd \(1\)/m.test(c.out),
             wrong: c => aproposHint(c, 'Sonuçlarda parola değiştiren komut yok. Daha doğrudan bir İngilizce kelime dene.') },
-          { id: 'hel-section',
+          { id: 'hel-section', banner: 'images/radyo.jpg',
             alt: { task: 'crontab adında hem bir komut hem bir dosya biçimi var. Dosya biçimini anlatan sayfayı aç.', hint: 'Dosya biçimlerinin bölüm numarası 5.', solution: 'man 5 crontab',
             why: 'man crontab 1. bölümü, yani komutu açardı. Numara hangisini istediğini belirtir.',
             check: c => c.ran.some(x => x.name === 'man' && (x.page || x.out).includes('tables for driving cron')),
-            wrong: c => c.arg('man', 'crontab') && 'Bu, komutun sayfası. Araya bölüm numarasını ekle.' },
-            teach: '<p>Sonuçta <code>passwd</code> iki kez çıktı: <code>passwd (1)</code> ve <code>passwd (5)</code>. Parantezdeki sayı man bölümüdür:</p><table><tr><td>1</td><td>Kullanıcı komutları</td></tr><tr><td>5</td><td>Dosya biçimleri</td></tr><tr><td>8</td><td>Sistem yönetimi komutları</td></tr></table><p>Bölümü seçmek için sayıyı araya yaz: <code>man &lt;bölüm&gt; &lt;ad&gt;</code></p>',
+            wrong: c => sectionHint(c, 'crontab') },
+            teach: '<p><code>apropos password</code> sonucunda <code>passwd</code> iki kez çıkar: <code>passwd (1)</code> ve <code>passwd (5)</code>. Parantezdeki sayı man bölümüdür. En çok bu üçü işine yarar:</p><table><tr><td>1</td><td>Kullanıcı komutları</td></tr><tr><td>5</td><td>Dosya biçimleri</td></tr><tr><td>8</td><td>Sistem yönetimi komutları</td></tr></table><p>Bölümü seçmek için sayıyı araya yaz: <code>man &lt;bölüm&gt; &lt;ad&gt;</code>. Sayı yazmazsan ilk bulunan sayfa açılır. Bir adın hangi bölümlerde olduğunu <code>whatis &lt;ad&gt;</code> gösterir.</p>',
             task: '/etc/passwd dosyasının biçimini anlatan man sayfasını aç.',
             hint: 'Dosya biçimleri 5. bölümde.', solution: 'man 5 passwd',
-            why: 'Yalnızca man passwd yazsaydın 1. bölümdeki komut açılırdı.',
+            why: 'Yalnızca man passwd yazsaydın 1. bölümdeki komut açılırdı. Belgelerde sudoers(5) gibi yazımlar görürsün, parantezdeki sayı yine bölümdür.',
             check: c => c.ran.some(x => x.name === 'man' && (x.page || x.out).includes('seven')),
-            wrong: c => c.arg('man', 'passwd') && 'Bu, passwd komutunun sayfası. Sana dosyanın biçimi gerekiyor, bölüm numarasını ekle.' },
-          { id: 'hel-choose',
+            wrong: c => sectionHint(c, 'passwd') },
+          { id: 'hel-choose', banner: 'images/ekmek.jpg',
             alt: { question: 'Sıkıştırılmış dosya açman gerekiyor ama hangi komutun yaptığını bilmiyorsun. Nereden başlarsın?', options: [
               { t: 'man <komut>', why: 'Bunun için komutun adını bilmen gerekir.' },
               { t: 'apropos compress', ok: true, why: 'apropos adı değil, açıklamayı arar. Komutu bulunca --help veya man ile devam edersin.' },
               { t: '<komut> --help', why: 'Seçenek hatırlamak için iyidir ama burada eksik olan komutun kendisi.' }] },
-            teach: '<p>Uzun bir komutu parça parça anlamak için <b>explainshell.com</b> da kullanılabilir. Komutu yapıştırırsın, her parçayı man sayfasından açıklar. İçinde parola veya müşteri bilgisi olan komutları böyle sitelere yapıştırma.</p>',
+            teach: '<p>Başkasının yazdığı uzun bir komutu anlaman gerektiğinde <b>explainshell.com</b> işe yarar. Komutu yapıştırırsın, site onu parçalara ayırır ve her parçayı man sayfasından açıklar. Sendeki sürüm farklı olabilir, son sözü kendi sistemindeki man söyler.</p><p>İçinde parola, IP adresi veya müşteri bilgisi olan komutları böyle sitelere yapıştırma.</p>',
             question: 'Bir aracın adını biliyorsun, yalnızca tek bir seçeneğini unuttun. En hızlı yol hangisi?',
             options: [
-              { t: 'apropos <araç>', why: 'apropos komutun adını bilmediğinde işe yarar. Seçenekleri göstermez.' },
-              { t: '<araç> --help', ok: true, why: 'Kısa özet yeter. Ayrıntı gerekirse man\'e geçersin.' },
+              { t: 'apropos <araç>', why: 'apropos adını bilmediğin komutu bulur, seçenekleri göstermez. Burada adı zaten biliyorsun.' },
+              { t: 'man <araç>', why: 'Seçenek orada da yazar ama uzun sayfayı açıp araman gerekir. Daha kısa bir yol var.' },
+              { t: '<araç> --help', ok: true, why: 'Kısa özet yeter, ayrıntı gerekirse man\'e geçersin. cd gibi yerleşik komutlarda help cd aynı işi görür. Komutun yerleşik olup olmadığını type cd söyler.' },
               { t: 'Seçenekleri tek tek denemek', why: 'Riskli: bazı seçenekler veri siler veya ayar değiştirir.' }] },
           { id: 'pra-helpway', practice: true, question: 'Durumu doğru yardım yoluyla eşleştir.',
-            pairs: [['apropos disk', 'Komutun adını bilmiyorsun'], ['ls --help', 'Tek bir seçeneği hatırlamak istiyorsun'], ['man ls', 'Ayrıntılı açıklama okumak istiyorsun'], ['man 5 passwd', 'Bir dosyanın biçimini öğrenmek istiyorsun']],
-            why: 'Sıra çoğu zaman şöyledir: adı bulmak için apropos, hızlı bakış için --help, ayrıntı için man.' },
+            pairs: [['apropos disk', 'Komutun adını bilmiyorsun'], ['ls --help', 'Tek bir seçeneği hatırlamak istiyorsun'], ['man ls', 'Ayrıntılı açıklama okumak istiyorsun'], ['man 5 passwd', 'Bir dosyanın biçimini öğrenmek istiyorsun'], ['help cd', 'bash\'in yerleşik bir komutuna bakıyorsun']],
+            why: 'Sıra çoğu zaman şöyledir: adı bulmak için apropos, hızlı bakış için --help, ayrıntı için man. Yerleşik komutların man sayfası olmadığı için onlara help ile bakarsın.' },
           { id: 'pra-grephelp', practice: true, task: 'ls komutunun yardımında yalnızca "reverse" geçen satırı göster.',
             hint: 'Yardım çıktısını pipe ile grep\'e gönder.', solution: 'ls --help | grep reverse',
-            why: '-r, --reverse. Uzun yardım metinlerinde aradığını bulmanın en hızlı yolu budur.',
-            check: c => c.used('grep') && c.arg('ls', '--help') && c.out.includes('-r, --reverse') && c.out.trim().split('\n').length <= 3,
-            wrong: c => c.arg('ls', '--help') ? 'Yardım metni geldi. Şimdi yalnızca aradığın satır kalacak şekilde grep ile süz.' : c.used('man') && 'Kılavuzda / ile de arayabilirsin. Burada --help çıktısını pipe ile süz.' },
+            why: '-r, --reverse: sıralamayı ters çevirir. Uzun yardım metinlerinde aradığını bulmanın en hızlı yolu budur. Kelimenin büyük küçük harfinden emin değilsen grep -i kullan.',
+            check: c => c.used('grep') && c.arg('ls', '--help') && c.out.includes('-r, --reverse') && c.out.trim().split('\n').every(x => /reverse/i.test(x)),
+            wrong: c => {
+              const l = c.line.trim(), g = (/\|\s*grep\b\s*(.*)/.exec(l) || [])[1];
+              if (/[−–—]/.test(l)) return 'Bu, eksi işareti değil uzun çizgi. Klavyedeki - tuşuna iki kez bas.';
+              if (/>\s*grep\b/.test(l)) return '> çıktıyı grep adında bir dosyaya yazar. Komuta göndermek için pipe kullan: |';
+              if (/\|\|/.test(l)) return '|| "ilki başarısız olursa ikincisini çalıştır" demektir. Pipe tek çizgidir: |';
+              if (/^grep\b.*\bls\b/.test(l)) return 'Sıra ters. Önce metni üreten komut, sonra | ve grep.';
+              if (c.used('man')) return 'Kılavuzda / ile de arayabilirsin. Burada --help çıktısını pipe ile süz.';
+              if (/^help\s+ls\b/.test(l)) return 'help yalnızca bash\'in yerleşik komutlarını anlatır. ls ayrı bir program, yardımı --help ile gelir.';
+              if (/^ls\s+-h(elp)?\b/.test(l)) return 'ls\'te -h yardım değil, boyutları okunur yazma seçeneği. Yardım için iki tireli uzun yazımı kullan.';
+              if (/^(?!ls\b)\w+\s+--help/.test(l)) return 'Bu başka bir komutun yardımı. Görev ls\'in yardımını istiyor.';
+              if (!c.arg('ls', '--help')) return /^ls\b/.test(l) && g !== undefined ? 'grep, ls\'in listelediği dosya adlarında aradı. Önce ls\'e yardımını yazdır.' : 'İki adım var: ls\'in yardımını yazdır, sonra o metni grep ile süz.';
+              if (/\bgrep\b/.test(l) && g === undefined) return 'Araya | koymadan grep ayrı bir komut olmaz, ls\'in parçası sayılır.';
+              if (g === undefined) return 'Yardım metni geldi. Şimdi yalnızca aradığın satır kalacak şekilde grep ile süz.';
+              if (!g) return 'grep neyi arayacağını bilmiyor. Ardından kelimeyi yaz.';
+              if (/^["']?-/.test(g) && c.err) return 'grep, tire ile başlayan sözü kendi seçeneği sayar. Tiresiz olarak kelimeyi ara.';
+              if (/^-\w*c/.test(g)) return '-c satırı değil, kaç satır eşleştiğini yazar. Onu kaldır.';
+              if (/^-\w*v/.test(g)) return '-v eşleşmeyen satırları gösterir. Onu kaldır.';
+              if (/^reverse\s+\w/.test(g)) return 'grep ilk kelimeyi arar, sonrakini dosya adı sanır. Tek kelime yaz.';
+              if (/^["']?reverse/i.test(g) && !c.out) return 'grep büyük ve küçük harfi ayırır. Kelimeyi küçük harfle yaz ya da -i ekle.';
+              return c.out ? 'Fazladan satır geldi. Yalnızca "reverse" kelimesini ara.' : 'Hiçbir satır eşleşmedi. Kelimenin yazımını kontrol et: reverse.';
+            } },
           { id: 'pra-newest', practice: true, setup: ['cd'], task: 'Home dizinini, en son değişen en üstte olacak şekilde ayrıntılı listele. Seçeneği kendin bul.',
             hint: 'Yardım çıktısında "time" kelimesini ara, -l ile birleştir.', solution: 'ls -lt',
             why: 'notlar.txt en üstte. Bir sistemde yakın zamanda neyin değiştiğini görmek için sık kullanılır.',
-            check: c => c.used('ls') && c.flag('ls', 'l') && (c.flag('ls', 't') || c.arg('ls', '--sort=time')) && !c.flag('ls', 'r') && !c.arg('ls', '--reverse') && c.shows('notlar.txt'),
-            wrong: c => c.arg('ls', '--help') ? 'Doğru yerdesin. "time" geçen satıra bak.' : c.flag('ls', 'r') && c.flag('ls', 't') ? 'Zamana göre sıraladın ama -r sırayı ters çevirdi.' : c.flag('ls', 't') && !c.flag('ls', 'l') ? 'Sıra doğru. Tarihleri de görmek için -l ekle.' : c.flag('ls', 'l') && 'Ayrıntılar var ama sıralama zamana göre değil.' },
+            check: c => c.used('ls') && !c.used('sort') && c.flag('ls', 'l') && (c.flag('ls', 't') || c.arg('ls', '--sort=time')) && !c.flag('ls', 'r') && !c.arg('ls', '--reverse') && c.shows('notlar.txt'),
+            wrong: c => {
+              const l = c.line.trim(), t = c.flag('ls', 't') || c.arg('ls', '--sort=time'), long = c.flag('ls', 'l');
+              if (/[−–—]/.test(l)) return 'Bu, eksi işareti değil uzun çizgi. Klavyedeki - tuşunu kullan.';
+              if (c.arg('ls', '--help') || /^man\s+ls\b/.test(l)) return 'Doğru yerdesin. "time" geçen satıra bak.';
+              if (c.used('sort')) return 'sort satırları harf sırasına dizer, tarihe bakmaz. ls\'in zamana göre sıralayan kendi seçeneği var.';
+              if (t && (c.flag('ls', 'r') || c.arg('ls', '--reverse'))) return 'Zamana göre sıraladın ama -r sırayı ters çevirdi.';
+              if (t && long && /\|/.test(l)) return 'Sıra doğru ama çıktıyı fazla kestin. İlk satır yalnızca toplamı yazar.';
+              if (t && long) return 'Seçenekler doğru ama başka bir dizini listeledin. Home dizininde çalıştır.';
+              if (t) return 'Sıra doğru. Tarihleri de görmek için -l ekle.';
+              if (/^ls\s+(-l\s+)?l?t\b/.test(l)) return 'Tire olmadan yazınca ls bunu dosya adı sanır. Seçeneğin başına - koy.';
+              if (/--sort(\s|$)/.test(l)) return '--sort değerini eşittir ile alır: --sort=KELİME.';
+              if (/--sort=/.test(l) && c.err) return 'Hata geçerli kelimeleri sıraladı. Zaman anlamına geleni seç.';
+              if (/--time/.test(l)) return '--time hangi tarihe bakılacağını seçer. Sıralayan seçenek başka, yardımda "sort by time" yazar.';
+              if (/^ls\s+-\w*T/.test(l)) return 'Linux seçeneklerde de büyük ve küçük harfi ayırır. Küçük harflisini dene.';
+              if (c.flag('ls', 'S')) return '-S boyuta göre sıralar. Zamana göre sıralayan seçeneği bul.';
+              if (long) return 'Ayrıntılar var ama sıralama zamana göre değil.';
+              return 'ls\'in iki seçeneğine ihtiyacın var: biri ayrıntı, biri zamana göre sıra. ls --help ikisini de anlatır.';
+            } },
           { id: 'pra-mkdir', practice: true, task: 'Yeni dizin oluşturan komutun adını bilmiyorsun. Bul.',
-            hint: 'Man açıklamalarında "directories" kelimesini ara.', solution: 'apropos directories',
+            hint: 'Man açıklamalarında arayan komutu kullan. "Dizinler" kelimesinin İngilizcesini ver.', solution: 'apropos directories',
             why: 'mkdir (1): "make directories". 3. bölümde çok kullanacaksın.',
-            check: c => c.used('apropos', 'man') && c.shows('make directories'),
-            wrong: c => c.used('apropos') && 'Sonuçlarda dizin oluşturan komut yok. "Dizinler" kelimesinin İngilizcesini dene.' },
+            check: c => searched(c) && /^mkdir \(1\)/m.test(c.out),
+            wrong: c => {
+              const l = c.line.trim();
+              if (/^(type\s+|which\s+)?mkdir\b/.test(l)) return 'Adı zaten biliyormuşsun. Burada adı bilmediğini varsay ve açıklamalarda ara.';
+              if (searched(c) && /\bfolders?\b/i.test(l)) return 'Man açıklamalarında klasör için folder değil, directory kelimesi geçer.';
+              if (searched(c) && /\bdirectory\b/.test(l) && !c.err) return 'Çok yakın. Açıklamada kelimenin çoğulu geçiyor.';
+              return aproposHint(c, 'Sonuçlarda dizin oluşturan komut yok. "Dizinler" kelimesinin İngilizcesini dene.');
+            } },
           { id: 'pra-readerr', practice: true, question: 'Bu hatadan sonra en iyi adım hangisi?', output: '$ ls -y\nls: invalid option -- \'y\'\nTry \'ls --help\' for more information.',
             options: [
               { t: 'Komutu sudo ile yeniden çalıştırmak', why: 'Sorun yetki değil. sudo ile de aynı hatayı alırsın.' },
-              { t: 'ls --help ile doğru seçeneği aramak', ok: true, why: 'Hata hem sorunu (geçersiz seçenek) hem de sonraki adımı söylüyor.' },
+              { t: 'ls --help ile doğru seçeneği aramak', ok: true, why: 'Hatanın ilk satırı sorunu (geçersiz seçenek), ikinci satırı sonraki adımı söylüyor.' },
               { t: 'ls paketini kaldırıp yeniden kurmak', why: 'ls çalışıyor, yalnızca -y diye bir seçeneği yok.' }] }
         ]
       },

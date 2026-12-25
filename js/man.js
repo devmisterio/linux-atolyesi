@@ -14,7 +14,7 @@
     hostname: { sec: 1, shortHelp: true, desc: "show or set the system's host name", syn: 'hostname [OPTION]', long: 'With no option, print the name of the system.', opts: [['-I, --all-ip-addresses', 'all addresses for the host']] },
     uname: { sec: 1, desc: 'print system information', syn: 'uname [OPTION]...', long: 'Print certain system information. With no OPTION, same as -s.',
       opts: [['-a, --all', 'print all information'], ['-s, --kernel-name', 'print the kernel name'], ['-n, --nodename', 'print the network node hostname'], ['-r, --kernel-release', 'print the kernel release'], ['-v, --kernel-version', 'print the kernel version'], ['-m, --machine', 'print the machine hardware name'], ['-o, --operating-system', 'print the operating system']] },
-    man: { sec: 1, desc: 'an interface to the system reference manuals', syn: 'man [SECTION] PAGE\nman -k KEYWORD', long: 'Display the manual page named PAGE.\n\nSections:\n  1  Executable programs or shell commands\n  5  File formats and conventions, e.g. /etc/passwd\n  8  System administration commands (usually only for root)', opts: [['-f, --whatis', 'display the short description of a page; same as whatis'], ['-k, --apropos', 'search the short descriptions; same as apropos']] },
+    man: { sec: 1, desc: 'an interface to the system reference manuals', syn: 'man [SECTION] PAGE\nman -k KEYWORD', long: 'Display the manual page named PAGE. If SECTION is given, look only in\nthat section. Otherwise show the first page found.\n\nSections:\n  1  Executable programs or shell commands\n  2  System calls (functions provided by the kernel)\n  3  Library calls (functions within program libraries)\n  4  Special files (usually found in /dev)\n  5  File formats and conventions, e.g. /etc/passwd\n  6  Games\n  7  Miscellaneous (including macro packages and conventions)\n  8  System administration commands (usually only for root)\n  9  Kernel routines [Non standard]', opts: [['-a, --all', 'show all matching pages, not only the first'], ['-s, --sections=LIST', 'look only in these sections'], ['-f, --whatis', 'display the short description of a page; same as whatis'], ['-k, --apropos', 'search the short descriptions; same as apropos']] },
     apropos: { sec: 1, desc: 'search the manual page names and descriptions', syn: 'apropos [OPTION...] KEYWORD...', long: 'Each manual page has a short description. apropos searches the names and descriptions for KEYWORD.', opts: [['-a, --and', 'require all keywords to match'], ['-e, --exact', 'search each keyword for exact match'], ['-s, --sections=LIST', 'search only these sections (colon-separated)']] },
     whatis: { sec: 1, desc: 'display one-line manual page descriptions', syn: 'whatis NAME...', long: 'Print the short description of the manual pages with this NAME. Same as man -f.', opts: [] },
     env: { sec: 1, desc: 'run a program in a modified environment', syn: 'env [OPTION]... [COMMAND]', long: 'With no COMMAND, print the resulting environment.', opts: [] },
@@ -44,6 +44,7 @@
     bash: { sec: 1, desc: 'GNU Bourne-Again SHell', syn: 'bash [-c command]', long: 'An interactive shell that is not a login shell reads and executes commands from ~/.bashrc.', opts: [['-c', 'read commands from the following string']] },
     source: { builtin: true, desc: 'execute commands from a file in the current shell', syn: 'source filename', long: 'Read and execute commands from FILENAME in the current shell.', opts: [] },
     '.': { builtin: true, desc: 'execute commands from a file in the current shell', syn: '. filename', long: 'Read and execute commands from FILENAME in the current shell.', opts: [] },
+    type: { builtin: true, desc: 'display information about command type', syn: 'type [-at] name [name ...]', long: 'Show how each NAME would be interpreted if used as a command.', opts: [['-a', 'display all locations containing an executable named NAME'], ['-t', 'output a single word: file or builtin']] },
     history: { builtin: true, desc: 'display the history list', syn: 'history [-c]', long: 'Display the command history with line numbers.', opts: [['-c', 'clear the history list by deleting all of the entries']] },
     export: { builtin: true, desc: 'set export attribute for shell variables', syn: 'export [name[=value] ...]', long: 'Mark each NAME for automatic export to the environment.', opts: [] },
     exit: { builtin: true, desc: 'exit the shell', syn: 'exit', long: 'Exit the current shell.', opts: [] },
@@ -61,9 +62,14 @@
     ['find', 1, 'search for files in a directory hierarchy'], ['chmod', 1, 'change file mode bits'],
     ['chown', 1, 'change file owner and group'], ['systemctl', 1, 'control the systemd system and service manager'],
     ['df', 1, 'report file system space usage'], ['mount', 8, 'mount a filesystem'], ['kill', 1, 'send a signal to a process'],
-    ['crontab', 1, 'maintain crontab files for individual users'], ['crontab', 5, 'tables for driving cron']
+    ['crontab', 1, 'maintain crontab files for individual users'], ['crontab', 5, 'tables for driving cron'],
+    ['printf', 1, 'format and print data'], ['printf', 3, 'formatted output conversion'],
+    ['fdisk', 8, 'manipulate disk partition table'], ['gzip', 1, 'compress or expand files'], ['tar', 1, 'an archiving utility'], ['zip', 1, 'package and compress (archive) files'],
+    ['unzip', 1, 'list, test and extract compressed files in a ZIP archive'], ['xz', 1, 'Compress or decompress .xz and .lzma files']
   ];
   const PAGES = {
+    'passwd.1': 'PASSWD(1)                  User Commands                  PASSWD(1)\n\nNAME\n       passwd - change user password\n\nSYNOPSIS\n       passwd [options] [LOGIN]\n\nDESCRIPTION\n       The passwd command changes passwords for user accounts. A normal\n       user may only change the password for their own account, while the\n       superuser may change the password for any account.\n\nSEE ALSO\n       chpasswd(8), passwd(5), shadow(5)',
+    'crontab.5': 'CRONTAB(5)                  File Formats                  CRONTAB(5)\n\nNAME\n       crontab - tables for driving cron\n\nDESCRIPTION\n       Each line of a crontab file has five time and date fields,\n       followed by a command:\n\n       •   minute (0-59)\n       •   hour (0-23)\n       •   day of month (1-31)\n       •   month (1-12)\n       •   day of week (0-7, 0 or 7 is Sunday)\n\n       A field may be an asterisk (*), which means every value.\n\nSEE ALSO\n       crontab(1)',
     'passwd.5': 'PASSWD(5)                  File Formats                  PASSWD(5)\n\nNAME\n       passwd - the password file\n\nDESCRIPTION\n       /etc/passwd contains one line for each user account, with seven\n       fields delimited by colons (":"). These fields are:\n\n       •   login name\n       •   optional encrypted password ("x" means it is in /etc/shadow)\n       •   numerical user ID\n       •   numerical group ID\n       •   user name or comment field\n       •   user home directory\n       •   optional user command interpreter\n\nSEE ALSO\n       passwd(1), shadow(5)'
   };
   const indent = (s, n) => s.split('\n').map(l => l && ' '.repeat(n) + l).join('\n');
@@ -79,9 +85,11 @@
       return { sec: m.sec, text: t };
     }
     const e = EXTRA.find(x => x[0] === name && (!sec || x[1] === sec));
-    if (e) return { sec: e[1], text: `${name.toUpperCase()}(${e[1]})\n\nNAME\n       ${name} - ${e[2]}\n\n(Simülasyon: bu sayfanın yalnızca özeti var.)` };
+    if (e) return { sec: e[1], text: PAGES[name + '.' + e[1]] || `${name.toUpperCase()}(${e[1]})\n\nNAME\n       ${name} - ${e[2]}\n\n(Simülasyon: bu sayfanın yalnızca özeti var.)` };
     return null;
   }
+  // Adın geçtiği bölümler, man'in arama sırasıyla
+  const sections = name => [...new Set([...(MAN[name] && !MAN[name].builtin ? [MAN[name].sec] : []), ...EXTRA.filter(x => x[0] === name).map(x => x[1])])];
   function help(name) {
     const m = MAN[name];
     return `Usage: ${m.syn.split('\n').join('\n   or: ')}\n${m.long}\n` + (m.opts.length ? '\n' + m.opts.map(o => `  ${o[0].padEnd(27)} ${o[1]}`).join('\n') + '\n' : '');
@@ -94,5 +102,5 @@
       .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1])
       .map(([n, s, d]) => `${`${n} (${s})`.padEnd(20)} - ${d}`).join('\n');
   }
-  root.LabMan = { MAN, EXTRA, page, help, apropos };
+  root.LabMan = { MAN, EXTRA, page, help, apropos, sections };
 })(typeof window !== 'undefined' ? window : globalThis);

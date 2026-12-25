@@ -1192,6 +1192,45 @@
       const cmd = k.show([[0, END]], label(X, 112, S, '#6b5a2a', '$')) + [...'apropos process'].map((c, i) => c === ' ' ? '' : k.show([[.4 + i * .11, END]], label(X + (i + 2) * CH, 112, S, DARK, c, 'font-weight="700"'))).join('');
       return crates + magnet + cmd;
     }),
+    // Man bölümleri radyo istasyonlarıdır: numara yoksa ibre ilk bulunan sayfada durur, numara verilince o bölüme gider. Örnek (printf) görevdekilerden farklıdır.
+    radyo: scene('radyo', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', SOFT = '#7a7363', S = 23, CH = S * .6, X = 342, END = 9.4, EASE = 'animation-timing-function:ease-in-out';
+      const mid = (x, y, t, size, c, w = 400) => label(x, y, size, c, t, `text-anchor="middle" font-weight="${w}"`);
+      const at = n => 383 + (n - 1) * 108, STOPS = [[0, 7], [2, 7], [3, 1], [6.2, 1], [6.9, 3], [END, 3], [CYCLE, 7]];
+      const dial = ['komutlar', 'çağrılar', 'kütüphane', 'aygıtlar', 'dosya biçimi', 'oyunlar', 'çeşitli', 'yönetim'].map((t, i) => {
+        const x = at(i + 1), ticks = [-36, -18, 0, 18, 36].map(d => `<path d="M${x + d} ${d ? 150 : 144}V160" stroke="${SOFT}" stroke-width="${d ? 1.5 : 3}"/>`).join('');
+        const on = { 1: [3, 6.2], 3: [6.9, END] }[i + 1];
+        return ticks + (on ? k.show([on], `<g fill="#f0d271">${rect(x - 51, 165, 102, 60, 0, 3)}</g>`) : '') + mid(x, 191, i + 1, 25, DARK, 700) + mid(x, 215, t, 13.5, DARK);
+      }).join('');
+      const needle = k.loop(STOPS.map(([t, n]) => [t, `transform:translateX(${at(n) - at(1)}px);${EASE}`]), `<g fill="#b4472f">${rect(at(1) - 2, 132, 4, 32, 0, 1)}${disc(at(1), 133, 5)}</g>`);
+      const knob = k.loop(STOPS.map(([t, n]) => [t, `transform-origin:1322px 165px;transform:rotate(${(n - 4.5) * 34}deg);${EASE}`]), k.cut(disc(1322, 165, 51)));
+      const type = (t, from, span) => k.show([span], label(X, 121, S, SOFT, '$')) + [...t].map((c, i) => c === ' ' ? '' : k.show([[from + i * .1, span[1]]], label(X + (i + 2) * CH, 121, S, DARK, c, 'font-weight="700"'))).join('');
+      const say = (span, t) => k.show([span], label(1188, 121, 19, DARK, t, 'text-anchor="end"'));
+      return dial + type('man printf', .5, [0, 4.9]) + type('man 3 printf', 5, [4.9, END]) + say([3, 4.9], 'printf(1): numara yok, ilk bulunan') + say([6.9, END], 'printf(3): istenen bölüm') + needle + knob;
+    }),
+    // explainshell uzun komutu dilimler: bıçak her kesişte bir parçayı ayırır, altında ne işe yaradığı yazar. Komut simülasyonda da çalışır.
+    ekmek: scene('ekmek', 1520, 330, k => {
+      const { rect, poly } = k, DARK = '#24242a', EASE = 'animation-timing-function:ease-in-out', BACK = 9.3, GAP = 12;
+      const mid = (x, y, t, size, c, w = 400) => label(x, y, size, c, t, `text-anchor="middle" font-weight="${w}"`);
+      const EDGE = [126, 356, 556, 756, 986, 1448], CUT = [1.6, 3, 4.4, 5.8];
+      const PARTS = [['grep', 'eşleşen', 'satırları göster'], ['-i', 'büyük küçük', 'harf ayırma'], ['-n', 'satır numarasını', 'da yaz'], ['started', 'aranan', 'kelime'], ['/var/log/syslog', 'içinde aranacak', 'dosya']];
+      const dx = v => `transform:translateX(${v}px);${EASE}`;
+      const loaf = PARTS.map(([t, a, b], i) => {
+        const l = EDGE[i], r = EDGE[i + 1], x = (l + r) / 2 + (i ? 0 : 8) - (i === 4 ? 8 : 0), steps = [[0, dx(0)]];
+        CUT.slice(0, i).forEach((c, j) => steps.push([c, dx(j * GAP)], [c + .35, dx((j + 1) * GAP)]));
+        if (i) steps.push([BACK, dx(i * GAP)]);
+        steps.push([CYCLE, dx(0)]);
+        const face = (at, u) => k.show([[at, BACK + .3]], `<path d="M${u} 87V205" stroke="${DARK}" stroke-width="3"/>`);
+        const done = (CUT[i] ?? CUT[3]) + .45;
+        return k.loop(steps, k.cut(rect(l - (i ? 0 : 4), 80, r - l + (i && i < 4 ? 0 : 4), 130, 0, 0)) + (i ? face(CUT[i - 1], l + 1.5) : '') + (i < 4 ? face(CUT[i], r - 1.5) : '') + mid(x, 157, t, 31, DARK, 700) +
+          k.show([[done, BACK]], mid(x, 243, a, 17, DARK, 700) + mid(x, 266, b, 17, DARK, 700)));
+      }).join('');
+      const at = (x, y) => `transform:translate(${x}px,${y}px);${EASE}`, path = [[0, at(0, 0)]];
+      CUT.forEach((c, i) => { const x = EDGE[i + 1] + i * GAP - 43; if (!i) path.push([.8, at(0, 0)]); path.push([c - .3, at(x, -110)], [c, at(x, -46)], [c + .3, at(x + 6, -46)], [c + .55, at(x + 6, -110)]); });
+      path.push([7.4, at(0, 0)], [CYCLE, at(0, 0)]);
+      const knife = k.cut(poly('49,20 46,22 43,28 42,42 42,238 43,252 45,266 47,280 50,291 53,296 56,296 60,291 66,280 71,266 75,252 78,238 81,210 83,182 84,154 83,141 72,138 68,135 66,129 66,123 68,112 70,98 71,84 71,70 69,56 72,42 74,36 73,28 68,22 60,18 54,18'));
+      return `<g fill="#91bfc5">${rect(0, 0, 1520, 330, 0, 0)}</g>` + loaf + k.loop(path, knife);
+    }),
     // Komut geçmişi arşivi: oturumun satırları önce klipslikte (bellekte) durur, exit ile dosyanın kartlarına geçer
     history: scene('history', 1520, 330, k => {
       const { rect } = k, DARK = '#24242a', CARD = '#f6efdc', END = 9.6, S = 21, CH = S * .6, OUT = 5.4;

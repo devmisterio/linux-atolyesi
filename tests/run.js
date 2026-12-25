@@ -235,6 +235,40 @@ t('apropos ve whatis seçenekleri', () => {
   assert.equal(n('apropos -a change password'), 'chage (1), passwd (1)'); assert.equal(n('apropos -s 5 password'), 'passwd (5), shadow (5)'); assert.equal(n('apropos ^passwd'), 'passwd (1), passwd (5)'); assert.equal(n('apropos -e copy'), 'cp (1)');
   assert.equal(n('apropos process'), 'kill (1), ps (1)'); assert.equal(n('whatis passwd'), 'passwd (1), passwd (5)'); assert.equal(sh('man -f ls').out, sh('whatis ls').out); assert.match(sh('whatis yok').err, /nothing appropriate/); assert.match(sh('apropos -s').err, /requires an argument/); assert.match(sh('apropos -z a').err, /invalid option/);
 });
+t('man bölümü ipuçları hataya göre değişir', () => {
+  const st = step('hel-section');
+  [[st, 'passwd'], [st.alt, 'crontab']].forEach(([q, n]) => {
+    const run = l => { const s = start(q); return LAB.context(s, s.run(l.replace(/N/g, n))); };
+    [['man N(5)', /özel bir işaret/], ['man N 5', /Sıra ters/], ['man 5', /adını yazmadın/], ['man 5N', /boşluk koy/], ['man -5 N', /tiresiz/], ['man 5 /etc/N', /yolunu değil/], ['5 man N', /Önce komut/], ['man N', /komutunun sayfası/], ['man 8 N', /başka bir bölüm/], ['man 1 N', /başka bir bölüm/], ['man 5 shadow', /ad farklı/], ['whatis N', /Bölümleri gördün/], ['apropos N', /Bölümleri gördün/]
+    ].forEach(([l, r]) => { const c = run(l); assert(!q.check(c), l); assert.match(q.wrong(c) || '', r, l); });
+    ['man 5 N', 'man -s 5 N', 'man -s5 N', 'man N.5', 'man "N(5)"', 'man 5 N | cat'].forEach(l => assert(q.check(run(l)), l));
+  });
+  const s = start(st), c = LAB.context(s, s.run('cat /etc/passwd')); assert.match(st.wrong(c), /Alanların/);
+  assert.match(st.wrong(LAB.context(s, s.run('man 5 Passwd'))), /küçük harfle/);
+});
+t('man seçenekleri ve bölümleri', () => {
+  assert.match(sh('man 5').err, /from section 5\?/); assert.match(sh('man -5 passwd').err, /invalid option -- '5'/); assert.match(sh('man 9 passwd').err, /in section 9/); assert.match(sh('man passwd 5').err, /No manual entry for 5/);
+  assert.match(sh('man passwd | cat').out, /^PASSWD\(1\)/); assert.match(sh('man -a passwd | cat').out, /PASSWD\(1\)[\s\S]*PASSWD\(5\)/); assert.match(sh('man 3 printf | cat').out, /formatted output/); assert.match(sh('man man | cat').out, /3 {2}Library calls/);
+  assert.match(sh('echo (a)').err, /unexpected token `\('/); assert.equal(sh('echo "(a)"').out, '(a)\n'); assert.equal(sh("echo '(a)' \\(b\\)").out, '(a) (b)\n');
+});
+t('type yerleşik komutu ayırır, apropos sıkıştırma araçlarını bulur', () => {
+  assert.equal(sh('type cd').out, 'cd is a shell builtin\n'); assert.equal(sh('type ls').out, 'ls is /usr/bin/ls\n'); assert.equal(sh('type -a echo').out, 'echo is a shell builtin\necho is /usr/bin/echo\n');
+  assert.equal(sh('type -t cd ls').out, 'builtin\nfile\n'); assert.equal(sh('type yok').err, 'bash: type: yok: not found\n'); assert.equal(sh('type yok').code, 1); assert.equal(sh('type tar visudo').out, 'tar is /usr/bin/tar\nvisudo is /usr/sbin/visudo\n');
+  const a = sh('apropos compress').out; ['gzip (1)', 'unzip (1)', 'zip (1)'].forEach(x => assert(a.includes(x), x));
+  assert.match(sh('grep -i -n started /var/log/syslog').out, /^2:.*Started/); // 10/15 animasyonundaki komut
+});
+t('Yardım Almak pekiştirme adımları', () => {
+  const w = (id, rows) => rows.forEach(([l, r]) => { const st = step(id), s = start(st), c = LAB.context(s, s.run(l)); assert(!st.check(c), l); assert.match(st.wrong(c) || '', r, l); });
+  w('pra-grephelp', [['ls --help > grep reverse', /dosyaya yazar/], ['ls --help || grep reverse', /tek çizgi/], ['grep reverse ls --help', /Sıra ters/], ['man ls | grep reverse', /Kılavuzda/], ['help ls', /yerleşik/], ['ls -h | grep reverse', /okunur/], ['sort --help | grep reverse', /başka bir komutun/], ['ls | grep reverse', /dosya adlarında/], ['ls --help grep reverse', /ayrı bir komut olmaz/], ['ls --help', /süz/], ['ls --help | grep', /neyi arayacağını/], ['ls --help | grep "-r"', /kendi seçeneği/], ['ls --help | grep --reverse', /kendi seçeneği/], ['ls --help | grep -c reverse', /kaç satır/], ['ls --help | grep reverse order', /Tek kelime/], ['ls --help | grep Reverse', /küçük harfle/], ['ls --help | grep reverce', /yazımını/], ['ls --help | grep sort', /Fazladan/], ['apropos reverse', /İki adım/]]);
+  w('pra-newest', [['ls --help', /Doğru yerdesin/], ['man ls', /Doğru yerdesin/], ['ls -l | sort', /harf sırasına/], ['ls -ltr', /ters çevirdi/], ['ls -lt | head -1', /toplamı/], ['ls -lt /etc', /başka bir dizini/], ['ls --sort=time', /-l ekle/], ['ls lt', /Tire olmadan/], ['ls -l t', /Tire olmadan/], ['ls -l --sort time', /eşittir/], ['ls -l --sort=newest', /geçerli kelimeleri/], ['ls -l --time', /sort by time/], ['ls -lT', /Küçük harflisini/], ['ls -lS', /boyuta göre/], ['ls -l', /zamana göre değil/], ['ls', /iki seçeneğine/]]);
+  w('pra-mkdir', [['mkdir', /zaten biliyormuşsun/], ['man mkdir', /adını ister/], ['man -f mkdir', /adını bildiğin/], ['whatis mkdir', /adını bildiğin/], ['apropos folder', /directory/], ['apropos directory', /çoğulu/], ['apropos dizin', /İngilizce/], ['apropos "create directory"', /Tırnak/], ['apropos', /yazmadın/], ['apropos create', /Sonuçlarda/]]);
+  [['pra-grephelp', 'ls --help | grep -i Reverse'], ['pra-newest', 'ls -l --sort=time ~'], ['pra-newest', 'ls -lt | head -3'], ['pra-mkdir', 'apropos -a make directories'], ['pra-mkdir', 'apropos "make directories"'], ['pra-mkdir', 'man -k make']].forEach(([id, l]) => assert(passes(id, l), l));
+  assert(!passes('hel-apropos', 'man -f passwd'));
+});
+t('ls, grep ve sort hatada 2 ile çıkar', () => {
+  ['ls -y', 'ls yok', 'grep a yok', 'sort yok', 'ls -help'].forEach(l => assert.equal(sh(l).code, 2, l));
+  assert.equal(sh('echo a | grep b').code, 1); assert.equal(sh('cat yok').code, 1); assert.match(sh('ls -help').err, /invalid option -- 'e'/); assert.match(sh('grep -r a').err, /Simülasyon/); assert.match(sh('apropos disk').out, /^fdisk \(8\)/);
+});
 t('man ipuçları hataya göre değişir', () => {
   const st = step('hel-man'), w = (x, l) => { const s = start(x), c = LAB.context(s, s.run(l)); assert(!x.check(c), l); return x.wrong(c) || ''; };
   [['ls --help', /kısa yardım/], ['manls', /boşluk/], ['man', /adını ver/], ['man -ls', /tire/], ['ls man', /Sıra ters/], ['Man ls', /küçük harf/], ['man LS', /küçük harf/], ['men ls', /manual/], ['info ls', /manual/], ['help ls', /kendi komut/], ['man 2 ls', /Rakam/], ['man cat', /ls komutunun/], ['ls', /başına man/]].forEach(([l, r]) => assert.match(w(st, l), r, l));
