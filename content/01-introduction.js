@@ -1,8 +1,8 @@
 LAB.addChapter({
-  no: 1, title: 'Introduction', banner: 'images/01-introduction.jpg',
+  no: 1, title: 'Linux\'a Giriş', banner: 'images/01-introduction.jpg',
   lessons: [
     {
-      id: 'linux-structure', title: 'Linux Structure', kind: 'theory',
+      id: 'linux-structure', title: 'Linux\'un Yapısı', kind: 'theory',
       steps: [
         { id: 'str-kernel',
           alt: { question: "İki program aynı anda çalışıyor. İşlemci süresini aralarında kim paylaştırır?", options: [
@@ -83,7 +83,7 @@ LAB.addChapter({
       ]
     },
     {
-      id: 'linux-distributions', title: 'Linux Distributions', kind: 'theory',
+      id: 'linux-distributions', title: 'Linux Dağıtımları', kind: 'theory',
       steps: [
         { id: 'dis-what',
           alt: { question: "Kali ile Fedora'nın kesin olarak ortak olan parçası hangisi?", options: [
@@ -150,7 +150,7 @@ LAB.addChapter({
       ]
     },
     {
-      id: 'introduction-to-shell', title: 'Introduction to Shell', kind: 'theory',
+      id: 'introduction-to-shell', title: 'Shell\'e Giriş', kind: 'theory',
       steps: [
         { id: 'she-what',
           alt: { question: "Terminal penceresinin yazı tipini değiştirdin. Shell'de ne değişir?", options: [

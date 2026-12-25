@@ -45,6 +45,9 @@ button:disabled { cursor: default; }
 .soon { margin: 16px 8px 0; color: var(--mute); font-size: 14px; }
 .soon.later { margin: 0 8px 12px; }
 .reset { margin: 22px 8px 0; padding: 4px 0; border: 0; color: var(--mute); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.confirm { margin: 22px 8px 0; padding: 12px; background: var(--card); font-size: 14px; }
+.confirm p { margin: 0 0 10px; line-height: 1.45; user-select: none; } .confirm .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; } .confirm button { padding: 5px 10px; font-size: 13px; }
+.confirm .wipe { border-color: var(--bad); color: var(--bad); }
 .warn { margin: 12px 8px; color: var(--warn); font-size: 13px; }
 
 #main { display: flex; flex-direction: column; min-width: 0; min-height: 0; outline: 0; padding: 0 20px 18px; gap: 12px; }

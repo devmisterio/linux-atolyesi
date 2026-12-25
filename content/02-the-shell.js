@@ -1,10 +1,10 @@
 (function () {
   const hasLine = (c, v) => c.out.split('\n').some(l => l.trim() === v);
   LAB.addChapter({
-    no: 2, title: 'The Shell', banner: 'images/02-the-shell.jpg',
+    no: 2, title: 'Shell Kullanımı', banner: 'images/02-the-shell.jpg',
     lessons: [
       {
-        id: 'prompt-description', title: 'Prompt Description', kind: 'interactive',
+        id: 'prompt-description', title: 'Prompt\'u Okumak', kind: 'interactive',
         steps: [
           { id: 'pro-parts',
             alt: { question: '"root@yedek:~#" prompt\'unda ~ hangi dizini gösterir?', options: [
@@ -115,7 +115,7 @@
         ]
       },
       {
-        id: 'getting-help', title: 'Getting Help', kind: 'interactive',
+        id: 'getting-help', title: 'Yardım Almak', kind: 'interactive',
         steps: [
           { id: 'hel-ls', banner: 'images/kilavuz.jpg',
             teach: '<p>Bu dersin amacı komut ezberlemek değil, bilmediğin seçeneği kendin bulmak. Denemeleri <code>ls</code> üzerinde yapacaksın: dizindeki dosyaları listeler.</p>',
@@ -237,7 +237,7 @@
         ]
       },
       {
-        id: 'system-information', title: 'System Information', kind: 'interactive',
+        id: 'system-information', title: 'Sistemi Tanımak', kind: 'interactive',
         steps: [
           { id: 'sys-whoami', banner: 'images/kesif.jpg',
             alt: { machine: 'depo', task: 'Başka bir sunucuda shell açtın. Burada hangi kullanıcısın?', hint: 'Önceki makinede de ilk bunu sormuştun.', solution: 'whoami',

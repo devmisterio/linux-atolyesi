@@ -86,12 +86,18 @@
     });
     const soon = LAB.chapters.filter(c => c.soon);
     if (soon.length) { const p = el('p', 'soon', `${soon.length} bölüm daha yakında`); p.title = soon.map(c => `${c.no}. ${c.title}`).join('\n'); nav.append(p); }
-    const reset = btn(resetArmed ? 'Emin misin? Hepsini sil' : 'İlerlemeyi sıfırla', 'reset', () => {
-      if (!resetArmed) { resetArmed = true; renderNav(); $('.reset').focus(); return; }
-      resetArmed = false; store = { done: {}, review: {}, plan: {}, last: null }; save(); openLesson(lessons[0].id, 0);
-    });
-    reset.onblur = () => { if (resetArmed) setTimeout(() => { if (resetArmed) { resetArmed = false; renderNav(); } }, 200); };
-    nav.append(reset);
+    // Onay, karar verilene kadar açık kalır. Silme düğmesi ilk düğmenin yerine gelmez ki çift tıklama ilerlemeyi silmesin.
+    const arm = on => { resetArmed = on; renderNav(); $(on ? '.confirm .keep' : '.reset').focus(); };
+    if (resetArmed) {
+      const box = el('div', 'confirm'), row = el('div', 'row');
+      box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'İlerlemeyi sıfırla');
+      row.append(btn('Vazgeç', 'keep', () => arm(false)), btn('Evet, sıfırla', 'wipe', () => {
+        resetArmed = false; store = { done: {}, review: {}, plan: {}, last: null }; save(); openLesson(lessons[0].id, 0);
+      }));
+      box.append(el('p', '', 'Tüm ilerlemen ve tekrar listen silinecek. Emin misin?'), row);
+      box.onkeydown = e => { if (e.key === 'Escape') arm(false); };
+      nav.append(box);
+    } else nav.append(btn('İlerlemeyi sıfırla', 'reset', () => arm(true)));
     if (!canSave) nav.append(el('p', 'warn', 'Tarayıcı kaydetmeye izin vermiyor. İlerlemen sekme kapanınca silinir.'));
     const total = steps.size, done = [...steps.keys()].filter(id => store.done[id]).length;
     $('#total').textContent = `${done} / ${total} adım`;

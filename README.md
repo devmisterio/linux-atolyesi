@@ -25,14 +25,14 @@ Klasördeki `index.html` dosyasını Chrome, Edge veya Firefox ile aç.
 
 | No | Bölüm | Durum |
 |---|---|---|
-| 1 | Introduction | Hazır |
-| 2 | The Shell | Hazır |
-| 3 | Workflow | Yakında |
-| 4 | System Management | Yakında |
-| 5 | Linux Networking | Yakında |
-| 6 | Linux Hardening | Yakında |
-| 7 | Linux Distributions vs Solaris | Yakında |
-| 8 | Tips & Tricks | Yakında |
+| 1 | Linux'a Giriş | Hazır |
+| 2 | Shell Kullanımı | Hazır |
+| 3 | Dosyalarla Çalışmak | Yakında |
+| 4 | Sistem Yönetimi | Yakında |
+| 5 | Ağ Ayarları | Yakında |
+| 6 | Linux Güvenliği | Yakında |
+| 7 | Linux ve Solaris Farkları | Yakında |
+| 8 | Püf Noktaları | Yakında |
 
 ## Geliştirmek
 
@@ -43,7 +43,3 @@ node tests/run.js
 ```
 
 Dosya yapısı ve yeni bölüm ekleme adımları [docs/tasarim.md](docs/tasarim.md) içinde.
-
-## Not
-
-Konu sırası HTB Academy'nin "Linux Fundamentals" modülünü izler. Bu bağımsız bir çalışma projesidir, Hack The Box ile bağlantısı yoktur. Anlatımlar ve sorular bu proje için yazıldı.
