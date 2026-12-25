@@ -36,6 +36,31 @@ t('ssh bağlanır, exit geri döner', () => {
 t('ssh ile tek komut', () => { const s = new Shell(); assert.equal(s.run('ssh svc-web@depo-02 uname -r').out, '5.4.0-42-generic\n'); assert.equal(s.m.host, 'atolye'); s.run('ssh svc-web@depo-02 exit'); assert.equal(s.m.host, 'atolye'); assert.equal(s.sessions.length, 1); });
 t('ssh hataları', () => { assert.match(sh('ssh 10.10.20.7').err, /Permission denied/); assert.match(sh('ssh a@10.0.0.9').err, /timed out/); assert.match(sh('ssh a@yok').err, /resolve/); assert.match(sh('ssh -p 2222 svc-web@depo-02').err, /refused/); });
 
+t('grep temel ve genişletilmiş desen', () => {
+  const g = (text, args) => sh(`echo '${text}' | grep ${args}`).code === 0;
+  assert.equal(sh('grep "root\\|ayse" /etc/passwd').out.split('\n').length, 3); assert.equal(sh('grep -E "root|ayse" /etc/passwd').out.split('\n').length, 3); assert.equal(sh('grep "root|ayse" /etc/passwd').code, 1);
+  [['aab', "'a+b'", false], ['a+b', "'a+b'", true], ['aab', "'a\\+b'", true], ['aab', "-E 'a+b'", true], ['a+b', "-E 'a\\+b'", true], ['f(x)', "'f(x)'", true], ['aa', "'^a\\{2\\}$'", true], ['aa', "-E '^a{2}$'", true], ['a*b', "'*b'", true], ['abab', "'\\(ab\\)\\1'", true],
+    ['x5', "'[[:digit:]]'", true], ['xy', "'[^[:alpha:]]'", false], ['a]b', "'a[]]b'", true], ['a\\b', "'[\\]'", true], ['a.b', "'a\\.b'", true], ['axb', "'a\\.b'", false], ['5$', "'5$'", false], ['a5', "'5$'", true], ['a$b', "'a$b'", true], ['/etc/x', "'^/etc'", true], ['cat', "'\\<cat\\>'", true], ['cats', "'\\<cat\\>'", false]]
+    .forEach(([text, args, want]) => assert.equal(g(text, args), want, `${text} ${args}`));
+  assert.match(sh("grep '[a' notlar.txt").err, /Unmatched \[/);
+});
+t('id başka hesapta seçenekleri uygular', () => { assert.equal(sh('id -u ayse').out, '1001\n'); assert.equal(sh('id -un ayse').out, 'ayse\n'); assert.equal(sh('id -Gn ayse').out, 'ayse\n'); assert.equal(sh('id ayse').out, 'uid=1001(ayse) gid=1001(ayse) groups=1001(ayse)\n'); assert.equal(sh('id -u www-data').out, '33\n'); assert.match(sh('id constructor').err, /no such user/); });
+t('? tek karakterle eşleşir', () => {
+  assert.equal(sh('echo ?elgeler').out, 'Belgeler\n'); assert.equal(sh('echo Belge?').out, 'Belge?\n'); assert.equal(sh('echo *.t?t').out, 'notlar.txt rapor.txt\n'); assert.equal(sh('echo Belgeler/komutlar.tx?').out, 'Belgeler/komutlar.txt\n');
+  assert.equal(sh('echo "?elgeler" \\?elgeler').out, '?elgeler ?elgeler\n'); assert.equal(sh('echo "*"?').out, '*?\n'); assert.equal(sh('true; echo $?').out, '127\n'); assert.equal(sh('echo ?bashrc').out, '?bashrc\n');
+});
+t('history -c geçmişi siler', () => {
+  const s = new Shell(); s.run('pwd'); assert.equal(s.run('history -c').out, ''); assert.equal(s.run('history').out, '    1  history\n'); assert.match(s.run('cat ~/.bash_history').out, /uname -a/);
+  s.run('ssh svc-web@depo-02'); assert.match(s.run('history').out, /docker ps/); s.run('exit'); assert(!s.run('history').out.includes('uname -a'));
+});
+t('sudo -u başka kullanıcıyla çalıştırır', () => {
+  ['sudo -u ayse whoami', 'sudo -uayse whoami', 'sudo --user=ayse whoami', 'sudo --user ayse whoami', 'sudo -u ayse -- whoami'].forEach(l => { const x = sh(l); assert.equal(x.out, 'ayse\n', l); assert.equal(x.s.user, 'ogrenci'); });
+  assert.equal(sh('sudo -u www-data id').out, 'uid=33(www-data) gid=33(www-data) groups=33(www-data)\n'); assert.match(sh('sudo -u ayse cat /etc/shadow').err, /Permission denied/); assert.equal(sh('sudo -u ayse ls /home/ayse').code, 0);
+  assert.equal(sh('sudo -u ayse pwd').out, '/home/ogrenci\n'); assert.equal(sh('sudo -i pwd').out, '/root\n'); assert.equal(sh('sudo -iu ayse', 'pwd').out, '/home/ayse\n'); assert.equal(sh('sudo -u ayse -i', 'exit').s.user, 'ogrenci');
+  assert.match(sh('sudo -u yok whoami').err, /unknown user yok/); assert.match(sh('sudo -u').err, /requires an argument/); assert.match(sh('sudo -x ls').err, /invalid option/); assert.match(sh('sudo -iu www-data').err, /not available/);
+  assert.match(sh('ssh svc-web@depo-02', 'sudo -u mysql id').err, /not in the sudoers/);
+});
+
 t('banner dosyaları var', () => LAB.chapters.flatMap(c => [c, ...c.lessons.flatMap(l => l.steps)]).forEach(c => c.banner && assert(fs.existsSync(path.join(dir, c.banner)), c.banner)));
 t('anlatım görselleri var', () => LAB.chapters.flatMap(c => c.lessons.flatMap(l => l.steps)).forEach(s => [...(s.teach || '').matchAll(/src="([^"]+)"/g)].forEach(m => assert(fs.existsSync(path.join(dir, m[1])), m[1]))));
 

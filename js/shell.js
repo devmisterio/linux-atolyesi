@@ -54,7 +54,9 @@
     add('/etc/hosts', `127.0.0.1\tlocalhost\n127.0.1.1\t${m.host}\n` + Object.values(MACHINES).filter(x => x !== m).map(x => `${x.ip}\t${x.host}\n`).join(''));
     add('/etc/os-release', `PRETTY_NAME="${m.os}"\nID=${m.osId}\n`);
     add('/etc/shells', '/bin/sh\n/bin/bash\n/usr/bin/zsh\n');
-    add('/etc/passwd', `root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\n` + (m.services || []).map(([n, id, home, sh]) => `${n}:x:${id}:${id}::${home}:${sh}\n`).join('') + [m.user, ...m.others].map(x => `${x.name}:x:${x.uid}:${x.uid}::/home/${x.name}:/bin/bash\n`).join(''));
+    const passwd = `root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\n` + (m.services || []).map(([n, id, home, sh]) => `${n}:x:${id}:${id}::${home}:${sh}\n`).join('') + [m.user, ...m.others].map(x => `${x.name}:x:${x.uid}:${x.uid}::/home/${x.name}:/bin/bash\n`).join('');
+    m.accounts = new Map(passwd.trim().split('\n').map(l => l.split(':')).map(([name, , uid, gid, , home, shell]) => [name, { uid: +uid, gid: +gid, home, shell }]));
+    add('/etc/passwd', passwd);
     m.others.forEach(x => add('/home/' + x.name, null, { owner: x.name, group: x.name, mode: 0o700 }));
     add('/etc/shadow', 'root:*:20000:0:99999:7:::\n', { mode: 0o640, group: 'shadow' });
     add('/proc/version', `Linux version ${m.kernel} ${m.version}\n`);
@@ -130,6 +132,39 @@
     return { f, rest };
   }
 
+  // grep desenini JavaScript'e çevirir. -E yoksa + ? | ( ) { } düz karakterdir, önüne \ gelince özel olur.
+  const CLASSES = { alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: '\\s', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
+  function grepPattern(src, ext) {
+    const plain = c => c.replace(/[.*+?^${}()|[\]\\\/]/, '\\$&');
+    let out = '', start = true;
+    for (let i = 0; i < src.length; i++) {
+      let c = src[i], op = ext;
+      if (c === '[') {
+        let j = i + 1; if (src[j] === '^') j++; if (src[j] === ']') j++;
+        while (j < src.length && src[j] !== ']') { const k = src.startsWith('[:', j) ? src.indexOf(':]', j) : -1; j = k < 0 ? j + 1 : k + 2; }
+        if (j >= src.length) throw new ShellError('grep: Unmatched [, [^, [:, [., or [=');
+        const not = src[i + 1] === '^', body = src.slice(i + (not ? 2 : 1), j);
+        out += (not ? '[^' : '[') + body.replace(/\[:(\w+):\]|[\\[\]^]/g, (x, k) => (k ? CLASSES[k] || '' : '\\' + x)) + ']';
+        i = j; start = false; continue;
+      }
+      if (c === '\\') {
+        c = src[++i];
+        if (c === undefined) throw new ShellError('grep: Trailing backslash');
+        if (ext || !'+?|(){}'.includes(c)) { out += '<>'.includes(c) ? '\\b' : /[wWsSbB1-9]/.test(c) ? '\\' + c : plain(c); start = false; continue; }
+        op = true;
+      }
+      if ('*+?'.includes(c) && start) { out += ext ? '' : plain(c); start = false; continue; }
+      if ('+?|(){}'.includes(c)) { out += op ? c : plain(c); start = op && '|('.includes(c); continue; }
+      if (c === '^' && !ext && !start) { out += '\\^'; continue; }
+      if (c === '$' && !ext && i < src.length - 1 && !/^\\[|)]/.test(src.slice(i + 1))) { out += '\\$'; start = false; continue; }
+      out += '.*^$'.includes(c) ? c : plain(c); start = c === '^';
+    }
+    return out;
+  }
+
+  // Tırnaksız * ve ? genişletme bitene kadar bu işaretlerle taşınır, böylece tırnak içindekilerle karışmaz
+  const STAR = '\uE000', ANY = '\uE001';
+
   class Shell {
     constructor(machine = 'atolye') {
       this.machineId = machine; this.m = MACHINES[machine]; this.fs = buildFs(this.m);
@@ -141,9 +176,9 @@
     get cwd() { return this.s.cwd; }
     get vars() { return this.s.vars; }
     login(user, cwd) {
-      const home = user === 'root' ? '/root' : '/home/' + user;
+      const { home, shell } = this.account(user);
       this.sessions.push({ user, home, cwd: cwd || home, prev: null, exported: new Set(['SHELL', 'PWD', 'LOGNAME', 'HOME', 'LANG', 'TERM', 'USER', 'PATH']),
-        vars: { SHELL: '/bin/bash', PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HOSTNAME: this.m.host } });
+        vars: { SHELL: shell, PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HOSTNAME: this.m.host } });
     }
     // ssh: uzak makinenin durumu öne geçer, disconnect ile önceki makineye dönülür
     connect(id) {
@@ -153,8 +188,9 @@
       this.login(this.m.user.name);
     }
     disconnect() { Object.assign(this, this.outer); }
-    groups(user = this.user) { return user === 'root' ? [[0, 'root']] : this.m.user.groups; }
-    uid(user = this.user) { return user === 'root' ? 0 : this.m.user.uid; }
+    account(name) { return this.m.accounts.get(name); }
+    groups(user = this.user) { const a = this.account(user); return user === this.m.user.name ? this.m.user.groups : [[a.gid, a.gid === 65534 ? 'nogroup' : user]]; }
+    uid(user = this.user) { return this.account(user).uid; }
     tilde(p) { const h = this.s.home; return p === h ? '~' : p.startsWith(h + '/') ? '~' + p.slice(h.length) : p; }
 
     prompt() {
@@ -225,17 +261,18 @@
           const m = /^\$(?:\{(\w+)\}|(\w+)|(\?))/.exec(raw.slice(i));
           if (m) { const k = m[1] || m[2]; out += m[3] ? this.code : Object.hasOwn(this.vars, k) ? this.vars[k] : ''; i += m[0].length - 1; continue; }
         }
-        if (c === '*' && !q) glob = true;
+        if (!q && (c === '*' || c === '?')) { glob = true; out += c === '*' ? STAR : ANY; continue; }
         out += c;
       }
       if (!out && !quoted) return [];
       if (glob) {
         const cut = out.lastIndexOf('/') + 1, dir = out.slice(0, cut), pat = out.slice(cut);
-        const re = new RegExp('^' + pat.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+        const re = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(STAR, '.*').replaceAll(ANY, '.') + '$', 'u');
         try {
           const hit = Object.keys(this.node(dir || '.').kids || {}).filter(k => re.test(k) && (pat[0] === '.' || k[0] !== '.')).sort();
           if (hit.length) return hit.map(k => dir + k);
         } catch (e) { /* eşleşme yoksa bash deseni olduğu gibi bırakır */ }
+        out = out.replaceAll(STAR, '*').replaceAll(ANY, '?');
       }
       return [out];
     }
@@ -436,9 +473,7 @@
     id(sh, args) {
       const { f, rest } = opts('id', args, 'gGnu', { group: 'g', groups: 'G', name: 'n', user: 'u' });
       const u = rest[0] || sh.user;
-      const other = sh.m.others.find(x => x.name === u);
-      if (other) return `uid=${other.uid}(${u}) gid=${other.uid}(${u}) groups=${other.uid}(${u})\n`;
-      if (u !== 'root' && u !== sh.m.user.name) throw new ShellError(`id: '${u}': no such user`);
+      if (!sh.account(u)) throw new ShellError(`id: '${u}': no such user`);
       const g = sh.groups(u), nm = f.has('n') ? 1 : 0;
       if (f.has('u')) return (nm ? u : sh.uid(u)) + '\n';
       if (f.has('g')) return g[0][nm] + '\n';
@@ -537,7 +572,7 @@
     grep(sh, args, { stdin }) {
       const { f, rest } = opts('grep', args, 'ivncE', { 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
       if (!rest.length) throw new ShellError("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.");
-      let re; try { re = new RegExp(rest[0], f.has('i') ? 'i' : ''); } catch (e) { throw new ShellError('grep: Invalid regular expression'); }
+      let re; try { re = new RegExp(grepPattern(rest[0], f.has('E')), f.has('i') ? 'i' : ''); } catch (e) { throw e instanceof ShellError ? e : new ShellError('grep: Invalid regular expression'); }
       const files = rest.slice(1); let hits = 0, out = '';
       inputs(sh, 'grep', files, stdin).forEach((t, k) => {
         const pre = files.length > 1 ? files[k] + ':' : '', m = lines(t).map((l, i) => [l, i + 1]).filter(([l]) => re.test(l) !== f.has('v'));
@@ -582,17 +617,34 @@
     curl: () => { throw new ShellError('curl: Simülasyonda ağ yok. "curl -h" ve "man curl" çalışır.'); },
     sudo(sh, args, ctx) {
       const u = sh.user, ok = u === 'root' || sh.m.user.sudo;
-      if (!args.length || args[0] === '-h' || args[0] === '--help') return help('sudo');
-      if (!ok) throw new ShellError(args[0] === '-l' ? `Sorry, user ${u} may not run sudo on ${sh.m.host}.` : `${u} is not in the sudoers file.`);
-      if (args[0] === '-l' || args[0] === '--list') return `User ${u} may run the following commands on ${sh.m.host}:\n    (ALL : ALL) NOPASSWD: ALL\n`;
-      if (args[0] === '-i' || args[0] === '--login' || args[0] === 'su') { sh.login('root', args[0] === 'su' && !args[1] ? sh.cwd : undefined); return; }
-      if (args[0] === '-s' || args[0] === 'bash') { sh.login('root', sh.cwd); return; }
-      if (args[0][0] === '-') throw new ShellError(`sudo: invalid option -- '${args[0].replace(/^-+/, '')}'`);
-      if (['ssh', 'sudo'].includes(args[0])) throw new ShellError(`Simülasyon: ${args[0]} komutunu sudo olmadan çalıştır.`);
-      if (['cd', 'exit', 'export', 'history', 'help'].includes(args[0])) throw new ShellError(`sudo: ${args[0]}: command not found`);
-      sh.login('root', sh.cwd);
+      let user = 'root', mode = '', i = 0;
+      for (; i < args.length && args[i][0] === '-'; i++) {
+        const a = args[i], long = { '--login': 'i', '--shell': 's', '--list': 'l', '--help': 'h' }[a];
+        if (a === '--') { i++; break; }
+        if (long) { mode = long; continue; }
+        if (a.startsWith('--user=')) { user = a.slice(7); continue; }
+        if (a.startsWith('--') && a !== '--user') throw new ShellError(`sudo: unrecognized option '${a}'`);
+        for (let k = 1; k < a.length; k++) {
+          if (a[k] === 'u' || a === '--user') { user = a !== '--user' && a.slice(k + 1) || args[++i]; if (!user) throw new ShellError("sudo: option requires an argument -- 'u'"); break; }
+          if (!'islh'.includes(a[k])) throw new ShellError(`sudo: invalid option -- '${a[k]}'`);
+          mode = a[k];
+        }
+      }
+      const cmd = args.slice(i);
+      if (mode === 'h' || (!mode && !cmd.length)) return help('sudo');
+      if (!ok) throw new ShellError(mode === 'l' ? `Sorry, user ${u} may not run sudo on ${sh.m.host}.` : `${u} is not in the sudoers file.`);
+      if (mode === 'l') return `User ${u} may run the following commands on ${sh.m.host}:\n    (ALL : ALL) NOPASSWD: ALL\n`;
+      const acc = sh.account(user);
+      if (!acc) throw new ShellError(`sudo: unknown user ${user}`);
+      if (mode && !/bash$/.test(acc.shell)) throw new ShellError('This account is currently not available.');
+      if (!cmd.length) { sh.login(user, mode === 'i' ? undefined : sh.cwd); return; }
+      if (cmd[0] === 'su' && user === 'root') { sh.login('root', cmd[1] ? undefined : sh.cwd); return; }
+      if (cmd[0] === 'bash') { sh.login(user, sh.cwd); return; }
+      if (['ssh', 'sudo'].includes(cmd[0])) throw new ShellError(`Simülasyon: ${cmd[0]} komutunu sudo olmadan çalıştır.`);
+      if (['cd', 'exit', 'export', 'history', 'help'].includes(cmd[0])) throw new ShellError(`sudo: ${cmd[0]}: command not found`);
+      sh.login(user, mode === 'i' ? undefined : sh.cwd);
       const depth = sh.sessions.length;
-      try { return sh.exec(args, ctx.stdin, ctx.tty, ctx.res); } finally { sh.sessions.splice(depth - 1, 1); }
+      try { return sh.exec(cmd, ctx.stdin, ctx.tty, ctx.res); } finally { sh.sessions.splice(depth - 1, 1); }
     },
     su(sh, args) {
       const u = args.filter(a => a !== '-')[0] || 'root';
@@ -609,8 +661,12 @@
     date() { const d = new Date(); return `${DAY[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${hms(d)} ${d.getFullYear()}\n`; },
     clear(sh, a, { res }) { res.clear = true; },
     // Önceki oturumlar ~/.bash_history dosyasından, bu oturum bellekten gelir
-    history: sh => { let old = []; try { old = lines(sh.node(sh.s.home + '/.bash_history').text); } catch (e) { /* dosya yoksa yalnızca bu oturum */ } return old.concat(sh.history).map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`).join(''); },
-    help: () => 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n'
+    history(sh, args) {
+      if (args[0] === '-c') { sh.history = []; sh.s.cleared = true; return; }
+      let old = []; if (!sh.s.cleared) try { old = lines(sh.node(sh.s.home + '/.bash_history').text); } catch (e) { /* dosya yoksa yalnızca bu oturum */ }
+      return old.concat(sh.history).map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`).join('');
+    },
+    help: () => 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  ?  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n'
   };
 
   root.LabShell = { Shell, MACHINES, commands, DEFAULT_PS1 };
