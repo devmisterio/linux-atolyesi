@@ -43,6 +43,7 @@
     history: { builtin: true, desc: 'display the history list', syn: 'history [-c]', long: 'Display the command history with line numbers.', opts: [['-c', 'clear the history list by deleting all of the entries']] },
     export: { builtin: true, desc: 'set export attribute for shell variables', syn: 'export [name[=value] ...]', long: 'Mark each NAME for automatic export to the environment.', opts: [] },
     exit: { builtin: true, desc: 'exit the shell', syn: 'exit', long: 'Exit the current shell.', opts: [] },
+    logout: { builtin: true, desc: 'exit a login shell', syn: 'logout', long: 'Exit a login shell. Returns an error if not executed in a login shell.', opts: [] },
     help: { builtin: true, desc: 'display information about builtin commands', syn: 'help', long: 'List the commands this simulation knows.', opts: [] }
   };
   // Yalnızca apropos aramalarında görünen, komutu simüle edilmeyen sayfalar.

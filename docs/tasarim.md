@@ -23,11 +23,12 @@ Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cev
 - Görevler yazılan metne değil sonuca bakar.
 - Quizde yanlış cevap veya terminalde "Çözüm"e bakmak adımı tekrar listesine ekler. Terminalde serbest deneme yanlış sayılmaz.
 - Yardımsız ve ilk denemede çözülen adım 1, 3, 7 ve 21 gün arayla yeniden sorulur, sonra listeden çıkar. Yanlışta sıra baştan başlar. Bir tur en fazla 12 adımdır.
+- Yerleşik Linux terimleri zorla çevrilmez: "home dizini" yazılır, "ev dizini" yazılmaz.
 - Doğru şık en uzun şık olmamalıdır; test bu oranı bütün sorularda %40 ile sınırlar.
 - İlerleme tarayıcının localStorage alanında tutulur.
 
 ## Görünüm
-Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler`, `dizinler-2`, `terminal`, `kabuklar`, `neden-shell`, `tmux`, `shell-son`, `02-the-shell`, `cd`, `kokler`, `distrolar`, `aile` ve `destek` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
+Sakin cyberpunk: kömür grisi, soluk sarı, tozlu mavi, kesik köşeler. Neon ve parlama yok. Hareket kısadır, adım açılınca bir kez oynar ve durur; büyük kernel makinesi ve `katmanlar`, `felsefe`, `dizinler`, `dizinler-2`, `terminal`, `kabuklar`, `neden-shell`, `tmux`, `shell-son`, `02-the-shell`, `cd`, `relative`, `root`, `exit`, `bare`, `variable`, `ps1`, `kokler`, `distrolar`, `aile` ve `destek` görsellerindeki bütün birimler ise sürekli çalışır; sistemde "hareketi azalt" açıksa hiç oynamaz. Sarı yalnızca sıradaki eylem ve bulunulan yer içindir. Renkler `css/style.css` başındaki değişkenlerdedir. Oyunun logosu ve yazı tipi kullanılmaz.
 
 ## Dosyalar
 | Dosya | Görevi |

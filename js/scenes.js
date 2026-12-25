@@ -53,6 +53,21 @@
   };
   const label = (x, y, size, c, t, more = '') => `<g transform="translate(${x} ${y}) scale(${size / 25})"><text fill="${c}" ${more}>${t}</text></g>`;
 
+  // Şerit görsellerdeki terminal ekranı. Prompt parçalıdır: ['ogrenci@atolye:', ['~'], '$'], iç dizi içindekiler vurgulanır.
+  // line: satır from'da görünür, type'ta cmd yazılmaya başlar, enter'da imleç gider; hepsi end'de silinir.
+  const crt = (k, X, ROWS, end, SIZE = 21) => {
+    const CH = SIZE * .6;
+    const at = (row, col, t, c = '#e4e1d4') => label(X + col * CH, ROWS[row], SIZE, c, t, t.length > 1 ? `textLength="${t.length * 15}"` : '');
+    const block = (row, col, spans) => k.show(spans, `<rect x="${X + col * CH}" y="${ROWS[row] - 16}" width="10.5" height="20" fill="${YEL}"/>`);
+    const line = (row, prompt, cmd, from, type, enter) => {
+      let n = 0, text = ''; const key = i => type + i * .13, blink = [];
+      prompt.forEach(p => { const hot = Array.isArray(p), t = hot ? p[0] : p; text += at(row, n, t, hot ? YEL : undefined) + (hot ? `<rect x="${X + n * CH}" y="${ROWS[row] + 6}" width="${t.length * CH - 1}" height="3" fill="${YEL}"/>` : ''); n += t.length; });
+      for (let t = from; t < type; t += 1) blink.push([t, Math.min(type, t + .55)]);
+      return k.show([[from, end]], text) + block(row, n + 1, blink) + [...cmd].map((c, i) => k.show([[key(i), end]], at(row, n + 1 + i, c)) + block(row, n + 2 + i, [[key(i), i < cmd.length - 1 ? key(i + 1) : enter]])).join('');
+    };
+    return { at, line };
+  };
+
   root.LAB.scenes = {
     katmanlar: scene('katmanlar', 1520, 376, k => {
       const { rect, lit, run } = k;
@@ -799,6 +814,148 @@
 
       const idle = [318.7, 347.7, 376.9].map((x, i) => lit(disc(x, 266.7, 6.6), i * .4, 1.25, i === 2 ? '#e9fbff' : '#fff6c4', .9)).join('');
       return screen + house + panel + plates + lamps + pin + idle;
+    }),
+
+    // Göreli yol: cd www bir göze indirir, cd .. geri çıkarır. Görevin cevabı (log) gösterilmez.
+    relative: scene('relative', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', X = 136, ROWS = [112, 152, 192], E = 'ease-in-out';
+      const DOWN = 2.4, IN = 3.3, UP = 6.4, OUT = 7.3, END = 9.6;
+
+      // Ekran: komutlar yazılır, prompt'taki dizin değişir
+      const { line } = crt(k, X, ROWS, END), dir = d => ['ogrenci@atolye:', [d], '$'];
+      const screen = line(0, dir('/var'), 'cd www', 0, 1.2, DOWN) + line(1, dir('/var/www'), 'cd ..', IN, 5.2, UP) + line(2, dir('/var'), '', OUT, END, END);
+
+      // Levhalar: bulunulan yerin çerçevesi yanar
+      const VAR = [[0, DOWN], [OUT, CYCLE]], WWW = [[IN, UP]];
+      const plate = (x, y, w, h, t, size, spans) => label(x + w / 2, y + h / 2 + size * .33, size, DARK, t, 'text-anchor="middle" font-weight="700"') + k.show(spans, `<g fill="none" stroke="#e0b93c" stroke-width="5">${rect(x, y, w, h, 0, 5)}</g>`);
+      const plates = plate(1014.5, 52, 217, 35.5, '/var', 28, VAR) + plate(923, 277.5, 103.5, 24, 'log', 21, []) + plate(1220.5, 277.5, 103.5, 24, 'www', 21, WWW);
+
+      // Gözler: Enter'dan sonra ad sırayla iki gözde aranır, bulunan yerin lambası yanık kalır
+      const lamp = (x, spans) => k.show(spans, `<circle cx="${x}" cy="289.5" r="15" fill="${YEL}" opacity=".3"/><circle cx="${x}" cy="289.5" r="7.6" fill="${YEL}"/>`);
+      const lamps = lamp(900, [[DOWN, DOWN + .35]]) + lamp(1197.5, [[DOWN + .4, UP]]);
+      const o = v => `opacity:${v}`;
+      const glow = k.loop([[0, o(0)], [IN - .1, o(0)], [IN + .2, o(.2)], [UP, o(.2)], [UP + .4, o(0)], [CYCLE, o(0)]], rect(1131, 117.5, 282, 148.5), 'g', `fill="${YEL}"`);
+
+      // Küre: işaret yanındayken salınır
+      const r = v => `transform-origin:1315px 178.5px;transform:rotate(${v}deg);animation-timing-function:${E}`;
+      const globe = k.loop([[0, r(0)], [IN, r(0)], [IN + .7, r(28)], [IN + 1.6, r(-22)], [IN + 2.4, r(14)], [UP, r(0)], [CYCLE, r(0)]], k.cut(disc(1315, 178.5, 38.5)));
+
+      // Konum işareti: levhadan göze iner, sonra aynı yoldan çıkar
+      const TOP = [1123, 50], SHELF = [1210, 248];
+      const pos = ([x, y], e = E) => `transform:translate(${x}px,${y}px);animation-timing-function:${e}`;
+      const bob = (a, b, [x, y]) => { const f = []; for (let t = a, i = 0; t < b - .3; t += .6, i++) f.push([t, pos([x, y - (i % 2 ? 6 : 0)])]); return f; };
+      const pin = k.loop([...bob(0, DOWN, TOP), [DOWN, pos(TOP)], [DOWN + .4, pos([1210, 50])], ...bob(IN, UP, SHELF), [UP, pos(SHELF)], [UP + .5, pos([1210, 50])], ...bob(OUT, CYCLE, TOP), [CYCLE, pos(TOP)]],
+        `<path d="M0 0C-4 -11 -14 -17 -14 -29A14 14 0 0 1 14 -29C14 -17 4 -11 0 0Z" style="fill:${YEL}" stroke="${DARK}" stroke-width="3" stroke-linejoin="round"/><circle cy="-29" r="5" fill="${DARK}"/>`);
+
+      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
+      return screen + glow + globe + plates + lamps + pin + idle;
+    }),
+
+    // sudo -i: anahtar $ tarafından # tarafına döner, kullanıcı değişir ve kilitler açılır
+    root: scene('root', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', E = 'ease-in-out';
+      const ENTER = 2.6, ROOT = 3.1, PWD = 6.1, END = 9.5, USER = [[0, ROOT], [END, CYCLE]], IS = [[ROOT, END]];
+
+      // Ekran: değişen üç yer vurgulanır; pwd, ~ işaretinin artık /root olduğunu gösterir
+      const { at, line } = crt(k, 136, [102, 137, 172, 207], END), su = [['root'], '@atolye:', ['~'], ['#']];
+      const screen = line(0, [['ogrenci'], '@atolye:', ['~'], ['$']], 'sudo -i', 0, 1.2, ENTER) + line(1, su, 'pwd', ROOT, 5.2, PWD) + k.show([[PWD, END]], at(2, 0, '/root')) + line(3, su, '', PWD, END, END);
+
+      const plate = (x, y, w, h, t, size, spans, ring) => k.show(spans, label(x + w / 2, y + h / 2 + size * .33, size, DARK, t, 'text-anchor="middle" font-weight="700"') + (ring ? `<g fill="none" stroke="#e0b93c" stroke-width="${ring}">${rect(x, y, w, h, 0, 4)}</g>` : ''));
+      const ALL = [[0, CYCLE]], sign = (x, t, on, off) => plate(x, 180, 26.5, 26.5, t, 22, on, 4) + plate(x, 180, 26.5, 26.5, t, 22, off);
+      const plates = plate(1015, 52, 216, 35.5, 'ogrenci', 26, USER, 5) + plate(1015, 52, 216, 35.5, 'root', 26, IS, 5) + sign(833.5, '$', USER, IS) + sign(954.5, '#', IS, USER) +
+        [[1033.5, 'ayar'], [1171.5, 'hesap'], [1310.5, 'servis']].map(([x, t]) => plate(x, 140, 80, 32.5, t, 18, ALL)).join('');
+
+      // Anahtar: görselde dik duran kol örtülür, aynı kol iki işaret arasında döner
+      const turn = (x, y, v) => `transform-origin:${x}px ${y}px;transform:rotate(${v}deg);animation-timing-function:${E}`;
+      const spin = (x, y, a, b, t, d, body) => k.loop([[0, turn(x, y, a)], [t, turn(x, y, a)], [t + d, turn(x, y, b)], [END, turn(x, y, b)], [END + .4, turn(x, y, a)], [CYCLE, turn(x, y, a)]], body);
+      const knob = `<g fill="#d5d1c5">${rect(888, 145, 38, 102)}</g><circle cx="907" cy="194" r="35.5" fill="#a5a49f" stroke="${DARK}" stroke-width="2.6"/>` + spin(907, 194, -90, 90, ENTER, .5, k.cut(rect(896, 148, 22, 91, 0, 5)));
+
+      // Kapılar: kilit döner, lambası yanar
+      const open = i => ROOT + .3 + i * .35;
+      const locks = [1035, 1174, 1312.5].map((x, i) => spin(x, 206, 0, 90, open(i), .3, k.cut(disc(x, 206, 11)))).join('');
+      const lamps = [1073, 1211.5, 1350.5].map((x, i) => k.show([[open(i) + .3, END]], `<circle cx="${x}" cy="294.5" r="15" fill="${YEL}" opacity=".3"/><circle cx="${x}" cy="294.5" r="7.6" fill="${YEL}"/>`)).join('');
+
+      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
+      return screen + knob + plates + locks + lamps + idle;
+    }),
+
+    // Üst üste shell'ler: üstteki root shell kapanınca alttaki kendi shell'in kalır. Yazılacak komut soru işaretiyle gizlidir.
+    exit: scene('exit', 1520, 330, k => {
+      const { rect, disc, poly } = k, DARK = '#24242a';
+      const ENTER = 3.4, OUT = 4.1, END = 9.4, BACK = 9.9, IS = [[0, ENTER], [BACK, CYCLE]], USER = [[OUT, END]];
+
+      const { at, line } = crt(k, 136, [102, 137, 172, 207], END), me = [['ogrenci'], '@atolye:~', ['$']];
+      const screen = line(0, me, '', 0, 0, 0) + k.show([[0, END]], at(0, 18, 'sudo -i')) + line(1, [['root'], '@atolye:~', ['#']], '????', 0, 2.3, ENTER) + k.show([[ENTER, END]], at(2, 0, 'logout')) + line(3, me, '', ENTER, END, END);
+
+      const plate = (y, h, t, size) => label(1123, y + h / 2 + size * .33, size, DARK, t, 'text-anchor="middle" font-weight="700"');
+      const ring = '<g fill="none" stroke="#e0b93c" stroke-width="5">' + rect(1015, 52, 216, 35.5, 0, 4) + '</g>';
+      const head = k.show([[0, ENTER], [BACK, CYCLE]], plate(52, 35.5, 'root', 26) + ring) + k.show([[ENTER, BACK]], plate(52, 35.5, 'ogrenci', 26) + ring);
+      const lamp = (y, spans) => k.show(spans, `<circle cx="919.5" cy="${y}" r="14" fill="#fffbe0" opacity=".45"/><circle cx="919.5" cy="${y}" r="7.6" fill="#fffbe0"/>`);
+
+      // Üst kutu yana kayıp dolabın duvarının arkasına girer; altı dolabın arkası ve alttaki kutunun üst yüzüyle doldurulur
+      const under = `<g fill="#2a292f">${rect(884, 125, 478, 85)}</g><g fill="#7a9fa8" stroke="${DARK}" stroke-width="2.4" stroke-linejoin="round">${poly('925,188 1321.5,188 1355,210.5 891,210.5')}</g>`;
+      const x = v => `transform:translateX(${v}px);animation-timing-function:ease-in-out`;
+      const box = `<g clip-path="${k.clip(rect(868.5, 103, 509, 170))}">` + k.loop([[0, x(0)], [ENTER, x(0)], [OUT, x(500)], [END, x(500)], [BACK, x(0)], [CYCLE, x(0)]],
+        k.cut(poly('886.5,209.5 886.5,152 922,127 1324,127 1359.5,152 1359.5,209.5')) + plate(164, 34, 'root #', 23) + lamp(181, IS)) + '</g>';
+
+      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
+      return screen + under + box + plate(222, 34.5, 'ogrenci $', 23) + lamp(239.5, USER) + head + idle;
+    }),
+
+    // Sade prompt: yalnızca $ görünür, eksik üç bilgi komutlarla tek tek öğrenilir. Sorudaki # gösterilmez.
+    bare: scene('bare', 1520, 330, k => {
+      const { disc } = k, DARK = '#24242a', END = 9.5;
+      const ROWS = [94, 118.5, 143, 167.5, 192, 216.5], { at, line } = crt(k, 136, ROWS, END, 19);
+      const mid = (x, y, t, size, c, more = '') => label(x, y + size * .33, size, c, t, 'text-anchor="middle" ' + more);
+
+      // [komut, çıktı, levha, satır görünür, yazılır, Enter, x]
+      const ASK = [['whoami', 'www-data', 'kullanıcı', 0, 1.1, 2.3, 937.5], ['hostname', 'web01', 'makine', 2.3, 3.3, 4.8, 1123], ['pwd', '/var/www', 'dizin', 4.8, 5.8, 6.6, 1308]];
+      const body = ASK.map(([cmd, out, name, from, type, enter, x], i) =>
+        line(i * 2, ['$'], cmd, from, type, enter) + k.show([[enter, END]], at(i * 2 + 1, 0, out)) +
+        k.show([[0, enter], [END, CYCLE]], mid(x, 184, '?', 40, '#6d7a86')) + k.show([[enter, END]], mid(x, 184, out, 22, YEL)) +
+        mid(x, 280.5, name, 14.5, DARK, 'font-weight="700"') +
+        k.show([[enter, END]], `<circle cx="${x - 65}" cy="280.5" r="15" fill="${YEL}" opacity=".3"/><circle cx="${x - 65}" cy="280.5" r="7.6" fill="${YEL}"/>`)).join('');
+
+      const head = mid(1123, 69.5, "PS1='$ '", 24, DARK, 'font-weight="700"');
+      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
+      return body + head + idle;
+    }),
+
+    // Değişkenler: ad kutunun üstünde, değer içindeki kartta. $ olmadan kart çıkmaz. PS1 öğrenciye kalır.
+    variable: scene('variable', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', END = 9.5;
+      const { at, line } = crt(k, 136, [94, 118.5, 143, 167.5, 192, 216.5], END, 19), me = ['ogrenci@atolye:~$'];
+      const mid = (x, y, t, size, c = DARK) => label(x, y + size * .33, size, c, t, 'text-anchor="middle" font-weight="700"');
+
+      // [yazılan, çıktı, satır görünür, yazılır, Enter]
+      const ASK = [['USER', 'USER', 0, .9, 2.3], ['$USER', 'ogrenci', 2.3, 3, 4.6], ['$SHELL', '/bin/bash', 4.6, 5.3, 7]];
+      const screen = ASK.map(([name, out, from, type, enter], i) => line(i * 2, me, 'echo ' + name, from, type, enter) +
+        k.show([[enter, END]], (name[0] === '$' ? at(i * 2, 23, name, YEL) : '') + at(i * 2 + 1, 0, out, name[0] === '$' ? YEL : undefined))).join('');
+
+      // Kart kutudan yükselir; kutunun ön yüzünün üstünde kalan bölümü görünür
+      const y = v => `transform:translateY(${v}px);animation-timing-function:ease-in-out`;
+      const card = (x, w, t, up) => `<g clip-path="${k.clip(rect(x - 3, 103, w + 6, 78.5))}">` + k.loop([[0, y(0)], [up, y(0)], [up + .4, y(-34)], [END, y(-34)], [END + .3, y(0)], [CYCLE, y(0)]],
+        `<g fill="#f1e6c9" stroke="${DARK}" stroke-width="2.4">${rect(x, 148, w, 72, 0, 0)}</g>` + k.show([[up, END + .2]], mid(x + w / 2, 183, t, 22))) + '</g>';
+      const lamp = (x, on) => k.show([[on, END]], `<circle cx="${x}" cy="225" r="15" fill="${YEL}" opacity=".35"/><circle cx="${x}" cy="225" r="7.6" fill="${YEL}"/>`);
+      const boxes = card(876.5, 134.5, 'ogrenci', 4.6) + card(1056, 134.5, '/bin/bash', 7) + lamp(875, 4.6) + lamp(1059, 7) + mid(939, 225, 'USER', 21) + mid(1123.5, 225, 'SHELL', 21) + mid(1307, 225, 'PS1', 21);
+
+      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
+      return screen + boxes + mid(1123, 69.5, 'değişkenler', 24) + idle;
+    }),
+
+    // PS1 kalıbı: değerde geçen kaçış dizisinin düğmesi yanar, altında yerine gelen bilgi görünür. \t öğrenciye kalır.
+    ps1: scene('ps1', 1520, 330, k => {
+      const { rect, disc } = k, DARK = '#24242a', A = 3.3, B = 6.9, END = 9.5;
+      const { line } = crt(k, 136, [108, 150, 192], END, 19), mid = (x, y, t, size, c = DARK) => label(x, y + size * .33, size, c, t, 'text-anchor="middle" font-weight="700"');
+      const P1 = "PS1='\\u:\\w\\$ '", P2 = "PS1='[\\h] \\w\\$ '";
+      const screen = line(0, [['ogrenci'], '@', ['atolye'], ':', ['~'], '$'], P1, 0, 1.1, A) + line(1, [['ogrenci'], ':', ['~'], '$'], P2, A, 4.4, B) + line(2, ['[', ['atolye'], '] ', ['~'], '$'], '', B, END, END);
+      const head = [['\\u@\\h:\\w\\$', [[0, A], [END, CYCLE]]], ['\\u:\\w\\$', [[A, B]]], ['[\\h] \\w\\$', [[B, END]]]].map(([t, on]) => k.show(on, mid(1123, 69.5, t, 26))).join('');
+
+      const keys = [[907.5, '\\u', 'ogrenci', [[0, B], [END, CYCLE]]], [1051, '\\h', 'atolye', [[0, A], [B, CYCLE]]], [1194.5, '\\w', '~', [[0, CYCLE]]], [1338, '\\t', '', []]].map(([x, t, v, on]) =>
+        k.show(on, `<g fill="${YEL}">${rect(x - 26, 137.5, 52, 52, 0, 3)}${rect(x - 4.5, 202, 9, 28, 0, 0)}</g>` + mid(x, 257.5, v, 19, YEL)) + mid(x, 163.5, t, 30)).join('') + mid(1338, 257.5, '?', 26, '#8b97a3');
+
+      const idle = [297, 327, 357.5].map((x, i) => k.lit(i * .4, disc(x, 273.5, 6.6), { n: EVER, t: 1.25, c: i === 2 ? '#e9fbff' : '#fff6c4', o: .9 })).join('');
+      return screen + head + keys + idle;
     }),
 
     '01-introduction': scene('01-introduction', 1520, 515, k => {

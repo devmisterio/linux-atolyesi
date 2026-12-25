@@ -123,11 +123,48 @@ const passes = (id, line) => { const s = start(step(id)); return !!step(id).chec
   .forEach(([id, l]) => t(`${id} "${l}" geçer`, () => assert(passes(id, l))));
 [['pro-relative', 'cd /var/log'], ['pro-relative', 'cd ~/../../var/log'], ['hel-size', 'ls -l'], ['hel-size', 'ls -lSr'], ['hel-section', 'man passwd'], ['sys-passwd', 'cat /etc/passwd'], ['sys-ssp', 'ss -tlnp'], ['sys-ssp', 'sudo ss -tln'], ['sys-ssh', 'ssh 10.10.20.7'], ['sys-ssh', 'ssh svc-web@10.10.20.7 uname -r'], ['sys-who', 'whoami'], ['sys-ps', 'ps'], ['sys-ss', 'ss -t'], ['sys-ss', 'ss -tl'], ['sys-uname', 'uname'], ['pro-custom', 'PS1=\\t'], ['sys-uname', 'echo 6.1.0-18-amd64'], ['pro-ps1', 'echo PS1'], ['pra-ls-root', 'ls'], ['pra-ls-root', 'ls /etc'], ['pra-daemon', 'ps'], ['pra-myshell', 'cat /etc/shells'], ['pra-osrelease', 'uname -a'], ['pra-lts', 'uname -a'], ['pra-home', 'cd /'], ['pra-sudocat', 'cat /root/not.txt'], ['pra-sudocat', 'sudo -i'], ['pra-grephelp', 'ls --help'], ['pra-newest', 'ls -ltr'], ['pra-newest', 'ls -l'], ['pra-envpath', 'env'], ['pra-rootprocs', 'ps aux'], ['pra-depodb', 'ps']]
   .forEach(([id, l]) => t(`${id} "${l}" geçmez`, () => assert(!passes(id, l))));
+t('tırnaksız değişken kelimelere bölünür', () => {
+  assert.equal(sh('echo $PS1').out, '\\u@\\h:\\w\\$\n'); assert.equal(sh('echo "$PS1"').out, '\\u@\\h:\\w\\$ \n');
+  assert.equal(sh("X='a   b'; echo $X").out, 'a b\n'); assert.equal(sh("X='a   b'; echo \"$X\"").out, 'a   b\n'); assert.equal(sh("X='a  b'; Y=$X; echo \"$Y\"").out, 'a  b\n');
+  assert.equal(sh("X='-l /etc'; ls $X").code, 0); assert.equal(sh("X=' '; echo [$X]").out, '[ ]\n');
+});
+t('PS1 ipuçları hataya göre değişir', () => {
+  const st = step('pro-ps1'), w = l => { const s = start(st), r = s.run(l), c = LAB.context(s, r); assert(!st.check(c), l); return st.wrong(c) || ''; };
+  [['echo$PS1', /boşluk/], ['Echo $PS1', /küçük harfle/], ['$PS1', /komut sanıp/], ['$USER', /komut sanıp/], ['PS1', /değişken adı/], ['echo $ PS1', /bitişik/], ["echo '$PS1'", /tırnak/], ['echo \\$PS1', /tırnak/], ['echo PS1', /düz "PS1"/], ['echo $ps1', /büyük ve küçük/], ['env', /export/], ['cat ~/.bashrc', /dosyada/], ['echo $USER', /başka bir değişken/]].forEach(([l, re]) => assert.match(w(l), re, l)); assert(!w('ls'));
+  ['echo "$PS1"', 'echo ${PS1}'].forEach(l => { const s = start(st); assert(st.check(LAB.context(s, s.run(l))), l); });
+});
+t('hel-error örnekleri simülasyonla aynı', () => {
+  const st = step('hel-error');
+  [st, st.alt].forEach(q => { const [cmd, ...out] = q.output.split('\n'); assert.equal(sh(cmd.slice(2)).err.trim(), out.join('\n'), cmd); });
+  assert(st.teach.includes(sh('$USER').err.trim()));
+});
+t('PS1 atama ipuçları hataya göre değişir', () => {
+  const st = step('pro-custom'), w = l => { const s = start(st), c = LAB.context(s, s.run(l)); assert(!st.check(c), l); return st.wrong(c) || ''; };
+  [["PS1='\\t", /kapatmayı/], ["$PS1='\\t '", /başına \$ konmaz/], ["ps1='\\t '", /Ad PS1/], ["PS1 = '\\t'", /boşluk kabul/], ["PS1= '\\t'", /boşluk kabul/], ["set PS1='\\t'", /set gerekmez/], ["PS1='$(date) '", /simülasyon/], ["PS1='/t \\$ '", /ters bölü/], ['PS1=\\t', /yuttu/], ['\\t', /komut değil/], ["echo '\\t'", /komut değil/], ['date', /bir kez/], ['PS1', /= koyup/], ['echo $PS1', /= koyup/], ["PS1='\\u '", /saat yok/]].forEach(([l, re]) => assert.match(w(l), re, l)); assert(!w('ls'));
+  ["PS1=\"\\t \\$ \"", "export PS1='\\A '", "PS1='\\D{%H:%M} '"].forEach(l => { const s = start(st); assert(st.check(LAB.context(s, s.run(l))), l); });
+  const s = sh("PS1='\\u:\\w\\$ '").s; assert.equal(s.prompt(), 'ogrenci:~$ '); s.run("PS1='[\\h] \\w\\$ '"); assert.equal(s.prompt(), '[atolye] ~$ ');
+});
+t('sudo hatası ve exit gerçeği gibi', () => {
+  const r = sh('sudo i'); assert.match(r.err, /^sudo: i: command not found/); assert.equal(r.code, 1);
+  [['sudo -i', 'logout\n'], ['sudo su -', 'logout\n'], ['sudo -s', 'exit\n'], ['sudo su', 'exit\n'], ['sudo bash', 'exit\n']].forEach(([l, out]) => { const x = sh(l, 'exit'); assert.equal(x.out, out, l); assert.equal(x.s.user, 'ogrenci', l); });
+});
+t('logout yalnızca login shell kapatır', () => {
+  assert.equal(sh('sudo -i', 'logout').s.user, 'ogrenci'); const x = sh('sudo -s', 'logout'); assert.match(x.err, /not login shell/); assert.equal(x.s.user, 'root');
+});
+t('exit ipuçları hataya göre değişir', () => {
+  const st = step('pro-exit'), run = (...l) => { const s = start(st); let r; l.forEach(x => { r = s.run(x); }); return LAB.context(s, r); }, w = (...l) => st.wrong(run(...l)) || '';
+  [[['Exit'], /küçük harfle/], [['quit'], /başka bir kelimeyle/], [['çıkış'], /başka bir kelimeyle/], [['su - ogrenci'], /üstüne/], [['sudo -u ogrenci -i'], /üstüne/], [['cd'], /hâlâ root/], [['sudo -i', 'exit'], /Bir kez daha/]].forEach(([l, re]) => assert.match(w(...l), re, l.join()));
+  assert(!st.check(run('su - ogrenci'))); assert(!st.check(run('su ogrenci', 'su ogrenci', 'exit'))); assert(st.check(run('sudo -i', 'exit', 'exit'))); assert(st.check(run('logout'))); assert(!w('ls'));
+});
+t('sudo -i ipuçları hataya göre değişir', () => {
+  const st = step('pro-root'), w = l => { const s = start(st), r = s.run(l); return st.wrong(LAB.context(s, r)) || ''; };
+  [['sudo-i', /boşluk/], ['Sudo -i', /küçük harfle/], ['sudo i', /- ile başlar/], ['root', /kullanıcı adı/], ['cd /root', /home dizini/], ['su', /parolasını/], ['sudo -l', /listeler/], ['sudo', /tek başına/], ['sudo whoami', /çalıştı ve bitti/], ['sudo yokboyle', /çalıştıramadı/]].forEach(([l, re]) => assert.match(w(l), re, l)); assert(!w('ls'));
+});
 t('cd ipuçları hataya göre değişir', () => {
   const w = (id, ...l) => { const st = step(id), s = start(st); let r; l.forEach(x => { r = s.run(x); }); return st.wrong(LAB.context(s, r)); };
   [['cd /ETC', /büyük ve küçük/], ['CD /etc', /küçük harfle cd/], ['cd etc', /ile başlamadığı için \/home\/ogrenci/], ['cd/etc', /boşluk/], ['/etc', /başına cd/], ['cd /yok', /Yazımı/], ['cd /etc/passwd', /dizin değil/], ['cd /root', /yetkin yok/], ['cd ..', /Şu an \/home /]].forEach(([l, re]) => assert.match(w('pro-cd', l) || '', re, l));
   assert(!/başına \//.test(w('pro-cd', 'cd /ETC'))); assert(!w('pro-cd', 'ls /etc'));
-  [['cd /var/log', /tam yol/], ['cd /log', /kök dizinde/], ['cd', /cd \/var ile/]].forEach(([l, re]) => assert.match(w('pro-relative', l) || '', re, l)); assert(!w('pro-relative', 'cd /var/log', 'cd ..')); assert(!w('pro-relative', 'ls'));
+  [['cd /var/log', /tam yol/], ['cd /log', /kök dizinde/], ['cd', /cd \/var ile/], ['cd www', /cd \.\. ile/]].forEach(([l, re]) => assert.match(w('pro-relative', l) || '', re, l)); assert(!w('pro-relative', 'cd /var/log', 'cd ..')); assert(!w('pro-relative', 'ls'));
 });
 /* Doğru şık uzunluğundan tahmin edilememeli: rastgele oran üçte birdir */
 t('şık dengesi', () => {

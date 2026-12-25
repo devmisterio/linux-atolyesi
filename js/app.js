@@ -373,7 +373,8 @@
         e.preventDefault(); const c = sh.complete(input.value);
         if (c.list.length) { echo(input.value); print(c.list.join('  ')); prompt(); down(); }
         input.value = c.line;
-      } else if (e.ctrlKey && e.key === 'l') { e.preventDefault(); log.replaceChildren(); prompt(); }
+      } else if (e.ctrlKey && e.key === 'd') { e.preventDefault(); if (!input.value) { input.value = 'exit'; form.requestSubmit(); } }
+      else if (e.ctrlKey && e.key === 'l') { e.preventDefault(); log.replaceChildren(); prompt(); }
       else if (e.ctrlKey && e.key === 'c' && input.selectionStart === input.selectionEnd) { e.preventDefault(); echo(input.value + '^C'); input.value = ''; prompt(); down(); }
     };
     scroll.onclick = () => { if (!String(getSelection())) input.focus({ preventScroll: true }); };

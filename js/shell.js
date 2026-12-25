@@ -48,7 +48,7 @@
     ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'run', 'sbin', 'srv', 'sys', 'usr/bin', 'usr/lib', 'usr/local/bin', 'usr/sbin', 'usr/share', 'boot/grub', 'var/log', 'var/www'].forEach(d => add('/' + d, null));
     add('/tmp', null, { mode: 0o1777 });
     add('/root', null, { mode: 0o700 });
-    add('/root/not.txt', 'root kullanıcısının ev dizini /home altında değil, /root dizinindedir.\n');
+    add('/root/not.txt', 'root kullanıcısının home dizini /home altında değil, /root dizinindedir.\n');
     add('/etc/hostname', m.host + '\n');
     add('/boot/vmlinuz-' + m.kernel, '', { size: 8192000 });
     add('/etc/hosts', `127.0.0.1\tlocalhost\n127.0.1.1\t${m.host}\n` + Object.values(MACHINES).filter(x => x !== m).map(x => `${x.ip}\t${x.host}\n`).join(''));
@@ -164,6 +164,7 @@
 
   // Tırnaksız * ve ? genişletme bitene kadar bu işaretlerle taşınır, böylece tırnak içindekilerle karışmaz
   const STAR = '\uE000', ANY = '\uE001';
+  const GAP = '\uE002';
 
   class Shell {
     constructor(machine = 'atolye') {
@@ -177,7 +178,7 @@
     get vars() { return this.s.vars; }
     login(user, cwd) {
       const { home, shell } = this.account(user);
-      this.sessions.push({ user, home, cwd: cwd || home, prev: null, exported: new Set(['SHELL', 'PWD', 'LOGNAME', 'HOME', 'LANG', 'TERM', 'USER', 'PATH']),
+      this.sessions.push({ user, login: !cwd, home, cwd: cwd || home, prev: null, exported: new Set(['SHELL', 'PWD', 'LOGNAME', 'HOME', 'LANG', 'TERM', 'USER', 'PATH']),
         vars: { SHELL: shell, PWD: cwd || home, LOGNAME: user, HOME: home, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', USER: user, PATH: '/usr/local/bin:/usr/bin:/bin' + (user === 'root' ? ':/usr/sbin:/sbin' : ''), PS1: DEFAULT_PS1, HOSTNAME: this.m.host } });
     }
     // ssh: uzak makinenin durumu öne geçer, disconnect ile önceki makineye dönülür
@@ -241,8 +242,8 @@
       else parent.kids[base] = { dir: false, text, owner: this.user, group: this.groups()[0][1], mode: 0o644, mtime: Date.now() };
     }
 
-    /* kelime genişletme */
-    expand(raw) {
+    /* kelime genişletme. split: tırnaksız değişkenin değeri boşluklardan ayrı kelimelere bölünür */
+    expand(raw, split) {
       let out = '', q = null, quoted = false, glob = false;
       if (raw === '~' || raw.startsWith('~/')) { out = this.s.home; raw = raw.slice(1); }
       for (let i = 0; i < raw.length; i++) {
@@ -259,12 +260,13 @@
         if (c === '`' || (c === '$' && raw[i + 1] === '(')) throw new ShellError('Simülasyon: komut yerine koyma ($(...) ve `...`) henüz desteklenmiyor.');
         if (c === '$') {
           const m = /^\$(?:\{(\w+)\}|(\w+)|(\?))/.exec(raw.slice(i));
-          if (m) { const k = m[1] || m[2]; out += m[3] ? this.code : Object.hasOwn(this.vars, k) ? this.vars[k] : ''; i += m[0].length - 1; continue; }
+          if (m) { const k = m[1] || m[2]; const v = m[3] ? String(this.code) : Object.hasOwn(this.vars, k) ? this.vars[k] : ''; out += split && !q ? v.replace(/[ \t\n]+/g, GAP) : v; i += m[0].length - 1; continue; }
         }
         if (!q && (c === '*' || c === '?')) { glob = true; out += c === '*' ? STAR : ANY; continue; }
         out += c;
       }
       if (!out && !quoted) return [];
+      if (out.includes(GAP)) return out.replaceAll(STAR, '*').replaceAll(ANY, '?').split(GAP).filter(Boolean);
       if (glob) {
         const cut = out.lastIndexOf('/') + 1, dir = out.slice(0, cut), pat = out.slice(cut);
         const re = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(STAR, '.*').replaceAll(ANY, '.') + '$', 'u');
@@ -341,7 +343,7 @@
       for (; i < raws.length; i++) {
         const isExport = words[0] === 'export' && /^\w+=/.test(raws[i]), eq = raws[i].indexOf('=');
         if (isExport) words.push(raws[i].slice(0, eq + 1) + this.expand(raws[i].slice(eq + 1)).join(' '));
-        else words.push(...this.expand(raws[i]));
+        else words.push(...this.expand(raws[i], true));
       }
       if (!words.length) { assign.forEach(([k, v]) => { this.vars[k] = v; }); return { out: '', err: '', code: 0 }; }
       return this.exec(words, stdin, tty, res);
@@ -648,10 +650,14 @@
       if (cmd[0] === 'su' && user === 'root') { sh.login('root', cmd[1] ? undefined : sh.cwd); return; }
       if (cmd[0] === 'bash') { sh.login(user, sh.cwd); return; }
       if (['ssh', 'sudo'].includes(cmd[0])) throw new ShellError(`Simülasyon: ${cmd[0]} komutunu sudo olmadan çalıştır.`);
-      if (['cd', 'exit', 'export', 'history', 'help'].includes(cmd[0])) throw new ShellError(`sudo: ${cmd[0]}: command not found`);
+      if (['cd', 'exit', 'logout', 'export', 'history', 'help'].includes(cmd[0])) throw new ShellError(`sudo: ${cmd[0]}: command not found`);
       sh.login(user, mode === 'i' ? undefined : sh.cwd);
       const depth = sh.sessions.length;
-      try { return sh.exec(cmd, ctx.stdin, ctx.tty, ctx.res); } finally { sh.sessions.splice(depth - 1, 1); }
+      try {
+        const r = sh.exec(cmd, ctx.stdin, ctx.tty, ctx.res);
+        if (r.code === 127 && r.err.startsWith('bash: ')) { r.err = r.err.replace('bash', 'sudo'); r.code = 1; }
+        return r;
+      } finally { sh.sessions.splice(depth - 1, 1); }
     },
     su(sh, args) {
       const u = args.filter(a => a !== '-')[0] || 'root';
@@ -660,10 +666,14 @@
       if (sh.user !== 'root') throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: su hedef kullanıcının parolasını ister. sudo -i ise kendi yetkinle çalışır.)');
       sh.login(u, args.includes('-') ? undefined : sh.cwd);
     },
+    logout(sh) {
+      if (!sh.s.login) throw new ShellError("bash: logout: not login shell: use `exit'");
+      return commands.exit(sh);
+    },
     exit(sh) {
       if (sh.sessions.length === 1 && sh.outer) { const ip = sh.m.ip; sh.disconnect(); return `logout\nConnection to ${ip} closed.\n`; }
       if (sh.sessions.length === 1) return '(Simülasyon: ilk oturum açık kalır, terminal kapanmaz.)\n';
-      sh.sessions.pop(); return 'logout\n';
+      return sh.sessions.pop().login ? 'logout\n' : 'exit\n';
     },
     date() { const d = new Date(); return `${DAY[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${hms(d)} ${d.getFullYear()}\n`; },
     clear(sh, a, { res }) { res.clear = true; },

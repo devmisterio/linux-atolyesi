@@ -13,6 +13,21 @@
       a[0] === '/' ? `${a} diye bir dizin yok. Yazımı kontrol et.` : `"${a}" / ile başlamadığı için ${c.shell.cwd} içinde arandı. Tam yol için başına / koy.`;
     return `Şu an ${c.shell.cwd} dizinindesin.`;
   };
+  // PS1'e değer verirken yapılan hataya göre ipucu
+  const ps1Hint = c => {
+    const l = c.line.trim();
+    if (c.err.includes('unexpected EOF')) return 'Açtığın tırnağı kapatmayı unuttun.';
+    if (/^\$PS1\s*=/.test(l)) return 'Değer verirken adın başına $ konmaz. $ yalnızca değeri okurken gerekir.';
+    if (/^(export +)?ps1=/i.test(l) && !/PS1=/.test(l)) return 'Değişken adlarında büyük ve küçük harf ayrıdır. Ad PS1 olmalı.';
+    if (/PS1\s+=|PS1=\s/.test(l)) return 'Bash atamada eşittirin çevresinde boşluk kabul etmez.';
+    if (/^set\s+PS1/.test(l)) return 'Bash\'te değer vermek için set gerekmez. Doğrudan PS1= ile başla.';
+    if (/PS1=.*\$\(/.test(l)) return 'Gerçek bash\'te bu yöntem çalışır ama simülasyon desteklemiyor. Kaçış dizisi kullan.';
+    if (/PS1=.*\/[tTdA]/.test(l)) return 'Düz bölü (/) yazdın. Kaçış dizileri ters bölü (\\) ile başlar.';
+    if (/PS1=[^'"]*\\/.test(l)) return 'Tırnak kullanmadığın için shell \\ işaretini yuttu. Değeri tek tırnak içine al.';
+    if (/^(echo +)?['"]?\\\w/.test(l)) return 'Kaçış dizisi tek başına komut değil. PS1 değerinin içine yaz.';
+    if (c.used('date')) return 'date bilgiyi bir kez yazar. Her prompt\'ta görünmesi için PS1 değerini değiştir.';
+    if (/^(echo +"?\$)?PS1"?$/.test(l)) return 'Bu yalnızca adı ya da değeri kullanır. Değiştirmek için adından sonra = koyup yeni değeri yaz.';
+  };
   LAB.addChapter({
     no: 2, title: 'Shell Kullanımı', banner: 'images/02-the-shell.jpg',
     lessons: [
@@ -22,9 +37,9 @@
           { id: 'pro-parts',
             alt: { question: '"root@yedek:~#" prompt\'unda ~ hangi dizini gösterir?', options: [
               { t: '/home/yedek', why: 'yedek burada kullanıcı değil, makinenin adı.' },
-              { t: '/root', ok: true, why: '~ o anki kullanıcının ev dizinidir. Kullanıcı root olduğu için /root.' },
+              { t: '/root', ok: true, why: '~ o anki kullanıcının home dizinidir. Kullanıcı root olduğu için /root.' },
               { t: '/', why: 'Kök dizinde olsaydın prompt\'ta ~ yerine / yazardı.' }] },
-            teach: '<p><b>Prompt</b>, shell\'in "hazırım" deme biçimidir. Bash\'te genellikle şu bilgileri verir:</p><pre>ogrenci@atolye:~$\n│       │      ││\n│       │      │└ yetki:  $ normal kullanıcı, # root\n│       │      └─ dizin:  ~ ev dizini\n│       └──────── hostname\n└──────────────── kullanıcı</pre>',
+            teach: '<p><b>Prompt</b>, shell\'in "hazırım" deme biçimidir. Bash\'te genellikle şu bilgileri verir:</p><pre>ogrenci@atolye:~$\n│       │      ││\n│       │      │└ yetki:  $ normal kullanıcı, # root\n│       │      └─ dizin:  ~ home dizini\n│       └──────── hostname\n└──────────────── kullanıcı</pre>',
             question: '"ayse@web01:/etc$" prompt\'u ne söylüyor?',
             options: [
               { t: 'ayse adlı makinede, web01 kullanıcısıyla, /etc dizininde', why: 'Sıra tersine döndü: @ işaretinden önce kullanıcı, sonra makine gelir.' },
@@ -41,79 +56,110 @@
             why: '~ yerine /etc yazıyor. Nerede olduğunu komut çalıştırmadan görebiliyorsun.',
             check: c => c.shell.cwd === '/etc',
             wrong: cdHint },
-          { id: 'pro-relative', clean: true, setup: ['cd /var'],
+          { id: 'pro-relative', banner: 'images/relative.jpg', clean: true, setup: ['cd /var'],
             alt: { setup: ['cd /var/log'], task: '/var/log dizinindesin. Göreli yolla bir üst dizine çık.', hint: 'Üst dizinin kısa adı iki noktadır.', solution: 'cd ..',
             why: '.. her dizinde bir üst dizini gösterir. /var/log içinden /var dizinine çıktın.',
             check: c => c.shell.cwd === '/var' && c.ran.some(x => x.name === 'cd' && /^\./.test(x.args[0] || '')),
             wrong: c => c.shell.cwd === '/var' ? 'Doğru yerdesin ama göreli yol kullanmadın. cd log ile geri dön ve iki noktayla dene.' : cdHint(c) },
-            teach: '<p>Göreli yol bulunduğun dizinden başlar, bu yüzden daha kısadır. Yanlış dizindeysen aynı komut hata verir ya da seni başka bir yere götürür. <code>..</code> bir üst dizini gösterir.</p>',
+            teach: '<p>Göreli yol bulunduğun dizinden devam eder. <code>/var</code> içindeyken <code>www</code> yazmak, <code>/var/www</code> demektir.</p><p><code>..</code> bir üst dizindir. <code>cd ..</code> seni bir basamak yukarı çıkarır.</p><p>Aynı göreli yol başka bir dizinde hata verir ya da seni başka bir yere götürür. Bu yüzden önce prompt\'a bak.</p>',
             task: '/var dizinindesin. İçindeki log dizinine, yolun başına / koymadan geç.',
             hint: 'Dizin zaten bulunduğun yerin içinde. Yalnızca adını vermen yeter.', solution: 'cd log',
-            why: 'log, bulunduğun /var içinde arandı ve prompt /var/log oldu. Aynı komut ev dizininde hata verirdi, cd /var/log ise her yerden çalışır.',
+            why: 'log, bulunduğun /var içinde arandı ve prompt /var/log oldu. Aynı komut home dizininde hata verirdi, cd /var/log ise her yerden çalışır.',
             check: c => c.shell.cwd === '/var/log' && c.shell.s.prev !== '/var/log' && c.ran.some(x => x.name === 'cd' && /^[^/~-]/.test(x.args[0] || '')),
             wrong: c => c.shell.cwd === '/var/log' ? 'Doğru yerdesin ama tam yol kullandın. cd .. ile çık ve bu kez / olmadan dene.' : c.arg('cd', '/log') ? '/ ile başladığı için log kök dizinde arandı. Baştaki / olmadan dene.' :
-              c.used('cd') && c.shell.cwd !== '/var' ? `Şu an ${c.shell.cwd} dizinindesin. cd /var ile geri dön.` : c.err ? cdHint(c) : undefined },
-          { id: 'pro-root',
+              c.used('cd') && c.shell.cwd !== '/var' ? `Şu an ${c.shell.cwd} dizinindesin. ${c.shell.cwd === '/var/www' ? 'cd ..' : 'cd /var'} ile geri dön.` : c.err ? cdHint(c) : undefined },
+          { id: 'pro-root', banner: 'images/root.jpg',
             alt: { question: 'Tek bir komutu root olarak çalıştırman gerekiyor. Neden "sudo -i" yerine "sudo <komut>" yazarsın?', options: [
               { t: 'sudo -i yalnızca root kullanıcısında çalışır', why: 'Tam tersi: root olmayan ama sudo yetkisi olan kullanıcı içindir.' },
               { t: 'Yetki o komutla sınırlı kalır', ok: true, why: 'Komut bitince yine normal kullanıcısın. Açık unutulan root shell\'de yanlış bir komut çok daha pahalıya patlar.' },
               { t: 'sudo <komut> daha hızlı çalışır', why: 'Konu hız değil, root yetkisinin ne kadar süre açık kaldığı.' }] },
-            teach: '<p>root sistemin tam yetkili kullanıcısıdır. <code>sudo -i</code>, yetkin varsa sana bir root shell açar. Gerçek sistemde çoğu zaman kendi parolanı sorar, bu simülasyon sormuyor.</p>',
-            task: 'root shell\'e geç ve prompt\'un son karakterini izle.',
-            hint: 'sudo komutunun -i seçeneği login shell açar.', solution: 'sudo -i',
-            why: '$ işareti # oldu, kullanıcı ve dizin de değişti. # gördüğünde yavaşla: yanlış bir komut bütün sistemi etkiler.',
+            teach: '<p><b>root</b> sistemin tam yetkili kullanıcısıdır. Sistem ayarını değiştirmek, hesap açmak, servis yönetmek gibi işler root yetkisi ister.</p><p><code>sudo &lt;komut&gt;</code> tek bir komutu root olarak çalıştırır. <code>sudo -i</code> ise root shell açar: çıkana kadar her komut root olarak çalışır.</p><p>Gerçek sistemde sudo genellikle root\'un değil, senin parolanı sorar. Burada sormuyor.</p>',
+            task: 'root shell aç ve prompt\'ta nelerin değiştiğine bak.',
+            hint: 'sudo komutuna tek harflik bir seçenek ver. Komut yazmana gerek yok.', solution: 'sudo -i',
+            why: 'Kullanıcı root oldu, $ yerine # geldi. sudo -i seni root\'un home dizinine de götürür, yani ~ artık /root demek. # gördüğünde yavaşla: yanlış bir komut bütün sistemi etkiler.',
             check: c => c.shell.user === 'root',
-            wrong: c => c.used('su') ? 'su, root\'un parolasını ister. Kendi yetkinle geçmek için sudo kullan.' : c.used('sudo') && 'sudo ile verdiğin komut root olarak çalıştı ve bitti. Kalıcı bir root shell için bir seçenek gerekiyor.' },
-          { id: 'pro-exit', setup: ['sudo -i'],
+            wrong: c => {
+              const l = c.line.trim();
+              if (/^sudo-/.test(l)) return 'sudo ile seçeneğin arasına boşluk koy.';
+              if (/^sudo\b/i.test(l) && !/^sudo\b/.test(l)) return 'Linux büyük ve küçük harfi ayırır. Komutun adı küçük harfle sudo.';
+              if (/^sudo +i$/.test(l)) return 'Başında - olmayınca sudo, i adında bir komut aradı. Seçenekler - ile başlar.';
+              if (/^(sudo +)?root$/.test(l)) return 'root bir komut değil, kullanıcı adı. Onun shell\'ini sudo açar.';
+              if (c.arg('cd', '/root')) return '/root, root kullanıcısının home dizini. Oraya girmek seni root yapmaz, önce kullanıcı değişmeli.';
+              if (c.used('su')) return 'su, root\'un parolasını ister. Kendi yetkinle geçmek için sudo kullan.';
+              if (c.flag('sudo', 'l')) return 'Bu seçenek yalnızca yetkilerini listeler. Root shell açan seçenek başka.';
+              if (/^sudo$/.test(l)) return 'sudo tek başına bir şey açmaz. Yanına bir seçenek gerekiyor.';
+              return c.used('sudo') && (c.err ? 'sudo bunu çalıştıramadı. Root shell için komut değil, bir seçenek gerekiyor.' : 'sudo ile verdiğin komut root olarak çalıştı ve bitti. Kalıcı bir root shell için bir seçenek gerekiyor.');
+            } },
+          { id: 'pro-exit', banner: 'images/exit.jpg', setup: ['sudo -i'],
             alt: { question: '"sudo -i" ile açtığın root shell\'de exit yazdın. Ne olur?', output: 'ogrenci@atolye:~$ sudo -i\nroot@atolye:~# exit', options: [
               { t: 'Terminal penceresi kapanır', why: 'Yalnızca en üstteki shell kapanır. Altta kendi shell\'in bekliyordu.' },
               { t: 'Makine yeniden başlar', why: 'exit yalnızca bir shell\'i kapatır, sistemi etkilemez.' },
               { t: 'Kendi kullanıcının shell\'ine dönersin', ok: true, why: 'Shell\'ler üst üste açılır, exit en üsttekini kapatır.' }] },
-            teach: '<p>root işin bitince normal kullanıcıya dön. Böylece kazara root yetkisiyle komut çalıştırmazsın.</p>',
-            task: 'root shell\'den çık ve kendi kullanıcına dön.',
-            hint: 'Oturumdan "çıkmak" için kullanılan İngilizce kelimeyi düşün.', solution: 'exit',
-            why: 'root shell kapandı ve altında bekleyen kendi shell\'ine döndün. Prompt yine $ ile bitiyor.',
-            check: c => c.shell.user === 'ogrenci' && c.used('exit'),
-            wrong: c => c.used('su') && 'Bu, root shell\'in içinde yeni bir shell açar. Eskisi hâlâ altta duruyor. Onu kapatman gerekiyor.' },
-          { id: 'pro-bare',
+            teach: '<p>Shell\'ler üst üste açılır. <code>sudo -i</code> yazdığında kendi shell\'in kapanmadı, root shell\'in altında bekliyor. Üsttekini kapatınca ona dönersin.</p><p>root işin bitince hemen çık. Açık unutulan root shell\'de yanlış bir komut bütün sistemi etkiler. Bilgisayarının başına geçen biri de root yetkisini hazır bulur.</p>',
+            task: 'root shell\'i kapat ve kendi kullanıcına dön.',
+            hint: 'Komut, İngilizce "çıkış" tabelasında yazan dört harfli kelime.', solution: 'exit',
+            why: 'root shell kapandı ve altında bekleyen kendi shell\'ine döndün. Prompt yine $ ile bitiyor. Boş satırda Ctrl+D de aynı işi yapar.',
+            check: c => c.shell.user === 'ogrenci' && c.shell.sessions.length === 1 && c.used('exit', 'logout'),
+            wrong: c => {
+              const l = c.line.trim();
+              if (/^(exit|logout)$/i.test(l) && l !== l.toLowerCase()) return 'Linux büyük ve küçük harfi ayırır. Komutu küçük harfle yaz.';
+              if (/^(quit|close|q|bye|end|stop|çık|çıkış|kapat)$/i.test(l)) return 'Doğru düşünüyorsun ama bash bu işi başka bir kelimeyle yapar. İpucuna bakabilirsin.';
+              if (c.used('exit', 'logout')) return 'En üstteki shell kapandı ama altında bir shell daha varmış. Bir kez daha kapat.';
+              if (c.used('su') || c.flag('sudo', 'i') || c.flag('sudo', 's')) return 'Bu, root shell\'in üstüne yeni bir shell açtı. root shell hâlâ altta duruyor. Açmak yerine kapatman gerekiyor.';
+              return c.used('cd') && c.shell.user === 'root' && 'Yalnızca dizin değişti, hâlâ root\'sun. Shell\'i kapatman gerekiyor.';
+            } },
+          { id: 'pro-bare', banner: 'images/bare.jpg',
             alt: { question: 'Prompt "admin@web01" gösteriyor ama bundan emin olmak istiyorsun. Ne yaparsın?', options: [
               { t: 'whoami ve hostname çalıştırırım', ok: true, why: 'PS1 istenen her metni gösterebilir. Bu iki komut ise sisteme sorar.' },
               { t: 'Prompt\'a güvenirim, çünkü onu yalnızca sistem yazar', why: 'Prompt PS1 değişkeninden gelir ve kullanıcı onu değiştirebilir.' },
               { t: 'Terminali kapatıp yeniden açarım', why: 'PS1 dosyadan ayarlanmışsa yeni shell de aynı metni gösterir.' }] },
-            teach: '<p>Prompt\'un biçimini <code>PS1</code> değişkeni belirler. PS1 düzgün ayarlanmamışsa kullanıcı, makine ve dizin görünmez, yalnızca tek bir işaret kalır.</p>',
+            teach: '<p>Prompt\'ta ne görüneceğini <code>PS1</code> değişkeni belirler. Uzak bir makinede açılan shell\'de PS1 ayarlı olmayabilir. O zaman yalnızca tek bir işaret görürsün.</p><p>Eksik bilgiyi komutla sorarsın: <code>whoami</code> kullanıcı, <code>hostname</code> makine, <code>pwd</code> dizin.</p>',
             question: 'Uzak bir makinede açılan shell yalnızca "#" gösteriyor. En makul yorum hangisi?',
             options: [
               { t: 'Shell bozulmuş, yazdığın komutları çalıştıramaz', why: 'Prompt yalnızca görünümdür. Sade olması shell\'in çalışmadığını göstermez.' },
-              { t: 'Büyük olasılıkla root\'sun, PS1 ayarlı değil', ok: true, why: '# root işaretidir. Emin olmak için whoami çalıştır, çünkü PS1 her metni gösterecek şekilde değiştirilebilir.' },
+              { t: 'Büyük olasılıkla root\'sun, PS1 ayarlı değil', ok: true, why: 'Normal kullanıcıda $, root\'ta # görünür. Yine de whoami ile doğrula, çünkü PS1 her metni gösterecek şekilde değiştirilebilir.' },
               { t: 'Satır bir yorum satırıdır', why: 'Komutta # yorum başlatır. Burada ise # prompt\'un kendisi.' }] },
-          { id: 'pro-ps1',
+          { id: 'pro-ps1', banner: 'images/variable.jpg',
             alt: { task: 'HOME değişkeninin değerini ekrana yazdır.', hint: 'PS1 için yaptığının aynısı, başka bir değişken adıyla.', solution: 'echo $HOME',
             why: '/home/ogrenci. cd komutunu tek başına yazınca gittiğin yer de burası.',
             check: c => c.used('echo', 'printenv', 'env') && c.shows('/home/ogrenci'),
             wrong: c => /echo\s+HOME/.test(c.line) && 'Başına $ koymadığın için echo düz "HOME" yazısını bastı.' },
-            teach: '<p>Bir değişkenin değerini <code>echo $DEGISKEN</code> ile görebilirsin.</p>',
+            teach: '<p><b>Değişken</b>, shell\'in bir ad altında sakladığı değerdir. <code>USER</code> kullanıcı adını, <code>PS1</code> prompt\'un biçimini tutar.</p><p><code>echo</code> kendisine verilen metni ekrana yazar. Adın başına <code>$</code> koyarsan shell adın yerine değeri geçirir: <code>echo USER</code> yalnızca USER yazar, <code>echo $USER</code> ise ogrenci yazar.</p><p>Prompt\'un sonundaki $ ile bunun ilgisi yok, yalnızca aynı işaret.</p>',
             task: 'PS1 değişkeninin değerini ekrana yazdır.',
             hint: 'echo kullan ve değişken adının başına $ koy.', solution: 'echo $PS1',
-            why: '\\u kullanıcı, \\h hostname, \\w çalışma dizini, \\$ ise kullanıcıya göre $ veya # demek.',
+            why: 'Bu bir kalıp: bash prompt\'u yazarken \\u yerine kullanıcıyı, \\h yerine hostname\'i, \\w yerine bulunduğun dizini koyar. \\$ ise normal kullanıcıda $, root\'ta # olur.',
             check: c => c.out.includes('\\u') && !c.line.includes('\\u') && c.used('echo'),
-            wrong: c => /echo\s+PS1/.test(c.line) ? 'Başına $ koymadığın için echo düz "PS1" yazısını bastı.' : c.used('env', 'printenv') && 'env yalnızca export edilmiş değişkenleri gösterir. PS1 ise bir shell değişkeni, bu yüzden listede yok.' },
-          { id: 'pro-custom',
+            wrong: c => {
+              const l = c.line.trim();
+              if (/^echo[$"'{]/.test(l)) return 'echo ile $ arasına boşluk koy.';
+              if (/^echo\b/i.test(l) && !/^echo\b/.test(l)) return 'Linux büyük ve küçük harfi ayırır. Komutun adı küçük harfle echo.';
+              if (/^\$\{?\w+\}?$/.test(l)) return 'Shell adın yerine değeri koydu, sonra o değeri komut sanıp çalıştırmaya kalktı. Ekrana yazdırmak için başına echo koy.';
+              if (/^PS1$/.test(l)) return 'PS1 bir komut değil, değişken adı. Değerini echo ile yazdır.';
+              if (/echo\s+\$\s+PS1/.test(l)) return '$ ile PS1 bitişik olmalı.';
+              if (/echo\s+('\$|\\\$)/.test(l)) return 'Tek tırnak ve \\ işareti $ karakterinin özelliğini kaldırır. Onlar olmadan dene.';
+              if (/echo\s+"?PS1/.test(l)) return 'Başına $ koymadığın için echo düz "PS1" yazısını bastı.';
+              if (/echo\s+"?\$\{?ps1/i.test(l)) return 'Değişken adlarında da büyük ve küçük harf ayrıdır. Bu adda bir değişken olmadığı için boş satır geldi.';
+              if (c.used('env', 'printenv')) return 'env yalnızca export edilmiş değişkenleri gösterir. PS1 ise bir shell değişkeni, bu yüzden listede yok.';
+              if (c.shows('PS1=')) return 'Bu, dosyada yazılı olan ayar. Shell\'in şu an kullandığı değeri echo ile yazdır.';
+              return /echo\s+"?\$\w/.test(l) && 'Bu başka bir değişken. Aynısını PS1 için yap.';
+            } },
+          { id: 'pro-custom', banner: 'images/ps1.jpg',
             alt: { task: 'Prompt\'unu bu kez tarihi gösterecek şekilde değiştir.', hint: 'Kaçış dizisi \\d. Değeri tek tırnak içine al.', solution: "PS1='\\d \\u:\\w\\$ '",
             why: '\\d tarihi yazar. Tek tırnak, \\ işaretinin shell tarafından yutulmasını engeller.',
             check: c => /\\d|\\D\{[^}]*%[Ymd]/.test(c.shell.vars.PS1 || ''),
-            wrong: c => /PS1\s+=|PS1=\s/.test(c.line) ? 'Eşittirin çevresinde boşluk olmamalı.' : /PS1=/.test(c.line) && 'Prompt değişti ama içinde tarih yok. Tek tırnak kullandığından ve \\d yazdığından emin ol.' },
-            teach: '<p>PS1\'e yeni bir değer verirsen prompt hemen değişir. Kullanabileceğin bazı kaçış dizileri:</p><table><tr><td><code>\\u</code></td><td>Kullanıcı</td><td><code>\\h</code></td><td>Hostname</td></tr><tr><td><code>\\w</code></td><td>Çalışma dizini</td><td><code>\\t</code></td><td>Saat, 24 saatlik</td></tr><tr><td><code>\\d</code></td><td>Tarih</td><td><code>\\$</code></td><td>$ veya #</td></tr></table><p>Değeri tek tırnak içine al. Yoksa shell <code>\\</code> işaretlerini kendisi yorumlar.</p>',
+            wrong: c => ps1Hint(c) || /PS1=/.test(c.line) && 'Prompt değişti ama içinde tarih yok. Tarih için \\d ekle.' },
+            teach: '<p>PS1\'i değiştirirsen prompt da değişir. Bash, <b>kaçış dizilerinin</b> yerine bilgiyi koyar:</p><table><tr><td><code>\\u</code></td><td>Kullanıcı</td><td><code>\\h</code></td><td>Hostname</td></tr><tr><td><code>\\w</code></td><td>Çalışma dizini</td><td><code>\\t</code></td><td>Saat, 24 saatlik</td></tr><tr><td><code>\\d</code></td><td>Tarih</td><td><code>\\$</code></td><td>$ veya #</td></tr></table><p>Örnek: <code>PS1=\'\\u:\\w\\$ \'</code>. Tek tırnağı unutursan shell <code>\\</code> işaretlerini siler.</p>',
             task: 'Prompt\'unu saati gösterecek şekilde değiştir. Geri kalanı sana kalmış.',
             hint: 'PS1=\'...\' biçiminde yaz, eşittirin çevresinde boşluk bırakma. Saat için \\t kullan.', solution: "PS1='[\\t] \\u:\\w\\$ '",
             why: 'Prompt\'ta saat olunca hangi komutu ne zaman çalıştırdığını sonradan görebilirsin. Güvenlik testinde not tutarken işe yarar.',
             check: c => /\\[tT@A]|\\D\{/.test(c.shell.vars.PS1 || ''),
-            wrong: c => /PS1\s+=|PS1=\s/.test(c.line) ? 'Bash atamada eşittirin çevresinde boşluk kabul etmez.' : /PS1=/.test(c.line) && (/\\[tT@A]/.test(c.line) ? 'Tırnak kullanmadığın için shell \\ işaretini yuttu. Değeri tek tırnak içine al.' : 'Prompt değişti ama içinde saat yok. Saat için \\t ekle.') },
+            wrong: c => ps1Hint(c) || /PS1=/.test(c.line) && 'Prompt değişti ama içinde saat yok. Saat için \\t ekle.' },
           { id: 'pro-persist',
             alt: { question: 'Prompt\'unu terminalde değiştirdin, pencereyi kapatıp açtın ve eski prompt geri geldi. Neden?', options: [
               { t: 'PS1 değerini yalnızca root değiştirebilir', why: 'Değiştirebilmiştin. Sorun, değerin kaydedilmemiş olması.' },
               { t: 'Değişiklik yalnızca o shell\'de geçerliydi', ok: true, why: 'Yeni shell PS1\'i dosyalardan yeniden kurar. Kalıcı olması için satır ~/.bashrc içinde olmalı.' },
               { t: 'Terminal her kapanışta ~/.bashrc dosyasını siler', why: 'Dosya yerinde durur. Yazdığın satır oraya hiç eklenmemişti.' }] },
-            teach: '<p>Az önceki değişiklik yalnızca açık olan shell\'de geçerli. Bash her etkileşimli açılışta ev dizinindeki <code>~/.bashrc</code> dosyasını okur.</p>',
+            teach: '<p>Az önceki değişiklik yalnızca açık olan shell\'de geçerli. Bash her etkileşimli açılışta home dizinindeki <code>~/.bashrc</code> dosyasını okur.</p>',
             question: 'Prompt ayarının yeni terminallerde de geçerli olmasını istiyorsun. Ne yaparsın?',
             options: [
               { t: 'PS1 satırını ~/.bashrc dosyasına eklerim', ok: true, why: 'Bash bu dosyayı her etkileşimli açılışta okur, ayarın da yeniden uygulanır.' },
@@ -124,7 +170,7 @@
             why: 'mysql satırında -p\'den hemen sonra parola yazılı. Parolayı komut satırına yazma: geçmişe kaydolur, çalışırken ps çıktısında da görünebilir.',
             check: c => c.shows('mysql -u app'),
             wrong: c => c.used('ls') && 'Dosya gizli olduğu için ls onu göstermez. Geçmişi gösteren komutu dene.' },
-            teach: '<p>Bash yazdığın komutları saklar. <code>history</code> hepsini numarayla listeler. Oturum kapanınca liste ev dizinindeki <code>~/.bash_history</code> dosyasına yazılır.</p><p>İki işine yarar: kendi yaptıklarını raporlarsın, incelediğin bir hesapta da daha önce neler yapıldığını görürsün.</p>',
+            teach: '<p>Bash yazdığın komutları saklar. <code>history</code> hepsini numarayla listeler. Oturum kapanınca liste home dizinindeki <code>~/.bash_history</code> dosyasına yazılır.</p><p>İki işine yarar: kendi yaptıklarını raporlarsın, incelediğin bir hesapta da daha önce neler yapıldığını görürsün.</p>',
             task: 'Bu hesapla daha önce hangi komutlar çalıştırılmış? Bağlanılan başka bir sunucu var mı?',
             hint: 'İngilizce "geçmiş". Dosyayı cat ile okumak da olur.', solution: 'history',
             why: 'ssh svc-web@10.10.20.7 satırı, bu ağda ikinci bir sunucu olduğunu söylüyor. Geçmiş silinebilir ya da kapatılabilir, bu yüzden tek kanıt sayılmaz.',
@@ -134,10 +180,10 @@
             options: [
               { t: 'ogrenci@test:/tmp$', why: 'Normal kullanıcı, test makinesi ve geçici dizin: riski en düşük olan bu.' },
               { t: 'root@prod-db:/var/lib#', ok: true, why: 'root yetkisi, adı üretim ortamını düşündüren bir makine ve servis verilerinin durduğu bir dizin. Üçü de prompt\'ta yazıyor.' },
-              { t: 'ogrenci@prod-db:~$', why: 'Makine önemli görünüyor ama normal kullanıcısın ve kendi ev dizinindesin.' }] },
-          { id: 'pra-home', practice: true, setup: ['cd /var/log'], task: '/var/log dizinindesin. Ev dizinine en kısa yoldan dön.',
+              { t: 'ogrenci@prod-db:~$', why: 'Makine önemli görünüyor ama normal kullanıcısın ve kendi home dizinindesin.' }] },
+          { id: 'pra-home', practice: true, setup: ['cd /var/log'], task: '/var/log dizinindesin. Home dizinine en kısa yoldan dön.',
             hint: 'cd komutuna yol vermezsen ne olur?', solution: 'cd',
-            why: 'cd tek başına ev dizinine götürür, cd ~ da aynısını yapar. Bir önceki dizine dönmek için cd - kullanılır.',
+            why: 'cd tek başına home dizinine götürür, cd ~ da aynısını yapar. Bir önceki dizine dönmek için cd - kullanılır.',
             check: c => c.used('cd') && c.shell.cwd === c.shell.vars.HOME,
             wrong: c => c.used('cd') && `Şu an ${c.shell.cwd} dizinindesin. Prompt ~ göstermeli.` },
           { id: 'pra-sudocat', practice: true, setup: ['cd'], task: '/root/not.txt dosyasını oku. root shell açmadan, tek komutla yap.',
@@ -173,22 +219,33 @@
               { t: 'FILE', why: 'Köşeli parantez içinde. Dosya vermezsen grep girdiyi pipe\'tan okuyabilir.' },
               { t: 'PATTERN', ok: true, why: 'Köşeli parantez içinde olmayan tek parça bu. Üç nokta ise "birden çok olabilir" demek.' }] },
             teach: '<p>SYNOPSIS satırındaki köşeli parantez "isteğe bağlı" demektir: <code>ls [OPTION]... [FILE]...</code>. Yani <code>ls</code> tek başına da çalışır.</p><p>Adı nokta ile başlayan dosyalar gizli sayılır ve <code>ls</code> onları göstermez.</p>',
-            task: 'Ev dizinindeki gizli dosyaları da listele. Gereken seçeneği man sayfasından veya --help çıktısından bul.',
+            task: 'Home dizinindeki gizli dosyaları da listele. Gereken seçeneği man sayfasından veya --help çıktısından bul.',
             hint: 'Kılavuzda "entries starting with ." geçen satırı ara.', solution: 'ls -a',
             why: '.bashrc ve .bash_history göründü. -a hepsini gösterir, -A ise . ve .. satırlarını atlar.',
             check: c => c.used('ls') && c.shows('.bashrc'),
-            wrong: c => c.flag('ls', 'a') || c.flag('ls', 'A') ? 'Seçenek doğru ama başka bir dizindesin. Ev dizinine dönmek için cd yaz.' : c.arg('ls', '--help') ? 'Doğru yerdesin. "starting with ." geçen satırı bul ve o seçenekle ls çalıştır.' : c.used('ls') && 'Listede nokta ile başlayan dosya yok. Bunun için bir seçenek var.' },
+            wrong: c => c.flag('ls', 'a') || c.flag('ls', 'A') ? 'Seçenek doğru ama başka bir dizindesin. Home dizinine dönmek için cd yaz.' : c.arg('ls', '--help') ? 'Doğru yerdesin. "starting with ." geçen satırı bul ve o seçenekle ls çalıştır.' : c.used('ls') && 'Listede nokta ile başlayan dosya yok. Bunun için bir seçenek var.' },
           { id: 'hel-size',
-            alt: { task: 'Ev dizinini, en küçük dosya en başta olacak şekilde listele.', hint: 'Boyut sıralamasını bir seçenekle ters çevirebilirsin: "reverse".', solution: 'ls -lSr',
+            alt: { task: 'Home dizinini, en küçük dosya en başta olacak şekilde listele.', hint: 'Boyut sıralamasını bir seçenekle ters çevirebilirsin: "reverse".', solution: 'ls -lSr',
             why: '-S büyükten küçüğe sıralar, -r sırayı ters çevirir. Kısa seçenekler birleştirilebilir.',
             check: c => c.used('ls') && (c.flag('ls', 'S') || c.arg('ls', '--sort=size')) && (c.flag('ls', 'r') || c.arg('ls', '--reverse')) && c.shows('yedek.tar'),
             wrong: c => c.flag('ls', 'S') ? 'Boyuta göre sıraladın ama en büyük başta. Sırayı ters çevir.' : c.flag('ls', 'r') && 'Ters çevirdin ama sıralama ada göre. Boyut seçeneğini de ekle.' },
             teach: '<p><code>--help</code> çoğu araçta kısa bir özet verir ve pager açmaz. Yalnızca bir seçeneği hatırlaman gerekiyorsa man\'den hızlıdır. Uzunsa pipe ile süzebilirsin:</p><pre>ls --help | grep hidden</pre>',
-            task: 'Ev dizinini, en büyük dosya en başta olacak şekilde listele.',
+            task: 'Home dizinini, en büyük dosya en başta olacak şekilde listele.',
             hint: 'Yardım çıktısında "size" kelimesini ara. Büyük ve küçük harfli seçenekler farklıdır.', solution: 'ls -lS',
             why: 'yedek.tar en üstte. -S boyuta göre sıralar. -l eklersen boyutu da görürsün, -h ile okunur olur: ls -lhS.',
             check: c => c.used('ls') && (c.flag('ls', 'S') || c.arg('ls', '--sort=size')) && !c.flag('ls', 'r') && c.shows('yedek.tar'),
             wrong: c => c.flag('ls', 'S') && c.flag('ls', 'r') ? '-r sırayı ters çeviriyor, bu yüzden en büyük sona kaldı.' : c.flag('ls', 's') ? 'Küçük s farklı bir seçenek. Yardım çıktısındaki harfe dikkat et.' : c.flag('ls', 't') ? '-t zamana göre sıralar. Sana boyut gerekiyor.' : c.arg('ls', '--help') ? 'Doğru yerdesin. "size" geçen satıra bak.' : c.flag('ls', 'l') && 'Boyutları görüyorsun ama sıralama ada göre.' },
+          { id: 'hel-error',
+            alt: { question: 'Bu mesaja göre sorun ne?', output: '$ cd /root\nbash: cd: /root: Permission denied', options: [
+              { t: '/root diye bir dizin yok', why: 'O zaman son parçada "No such file or directory" yazardı.' },
+              { t: '/root dizinine girme yetkin yok', ok: true, why: 'Sorun son parçada: Permission denied. Başta iki ad var, çünkü cd ayrı bir program değil, bash\'in içinde yerleşik bir komut.' },
+              { t: 'bash, cd komutunu bulamadı', why: 'O zaman mesaj "bash: cd: command not found" olurdu.' }] },
+            teach: '<p>Hata mesajları çoğu zaman iki nokta ile ayrılmış parçalardan oluşur. Soldan sağa oku:</p><pre>bash: ogrenci: command not found\n│     │        └ sorun: komut yok\n│     └ neyle ilgili: ogrenci\n└ kim söylüyor: bash</pre><p>Başta bir komutun adı varsa o komut çalışmış ama işini yapamamış demektir.</p>',
+            question: 'Bu mesaj ne söylüyor?', output: '$ cat ozet.txt\ncat: ozet.txt: No such file or directory',
+            options: [
+              { t: 'cat kurulu değil, bash onu bulamadı', why: 'O zaman mesaj bash ile başlardı: "bash: cat: command not found".' },
+              { t: 'cat çalıştı ama ozet.txt yok', ok: true, why: 'Mesaj cat ile başlıyor, yani komut çalıştı. Dosyayı bulunduğun dizinde bulamadı. Önce adı, sonra pwd ile bulunduğun dizini kontrol et.' },
+              { t: 'ozet.txt var ama okuma yetkin yok', why: 'O zaman son parçada "Permission denied" yazardı.' }] },
           { id: 'hel-unameh',
             alt: { task: 'id komutunun kısa yardımını göster.', hint: 'Çoğu araçta çalışan uzun seçeneği kullan.', solution: 'id --help',
             why: '--help, -h\'den daha güvenilir bir tahmindir çünkü -h\'nin anlamı araçtan araca değişir.',
@@ -252,7 +309,7 @@
             why: '-r, --reverse. Uzun yardım metinlerinde aradığını bulmanın en hızlı yolu budur.',
             check: c => c.used('grep') && c.arg('ls', '--help') && c.out.includes('-r, --reverse') && c.out.trim().split('\n').length <= 3,
             wrong: c => c.arg('ls', '--help') ? 'Yardım metni geldi. Şimdi yalnızca aradığın satır kalacak şekilde grep ile süz.' : c.used('man') && 'Kılavuzda / ile de arayabilirsin. Burada --help çıktısını pipe ile süz.' },
-          { id: 'pra-newest', practice: true, setup: ['cd'], task: 'Ev dizinini, en son değişen en üstte olacak şekilde ayrıntılı listele. Seçeneği kendin bul.',
+          { id: 'pra-newest', practice: true, setup: ['cd'], task: 'Home dizinini, en son değişen en üstte olacak şekilde ayrıntılı listele. Seçeneği kendin bul.',
             hint: 'Yardım çıktısında "time" kelimesini ara, -l ile birleştir.', solution: 'ls -lt',
             why: 'notlar.txt en üstte. Bir sistemde yakın zamanda neyin değiştiğini görmek için sık kullanılır.',
             check: c => c.used('ls') && c.flag('ls', 'l') && (c.flag('ls', 't') || c.arg('ls', '--sort=time')) && !c.flag('ls', 'r') && !c.arg('ls', '--reverse') && c.shows('notlar.txt'),
@@ -366,7 +423,7 @@
             why: 'en_US.UTF-8: dil İngilizce, karakter kodlaması UTF-8.',
             check: c => c.used('env', 'printenv', 'echo', 'export') && c.shows('en_US.UTF-8'),
             wrong: c => /echo\s+LANG/.test(c.line) && 'Değişkenin değerini görmek için adının başına $ koy.' },
-            teach: '<p><code>env</code> ortam değişkenlerini listeler: ev dizini, dil ve komutların arandığı dizinler (<code>PATH</code>) gibi. Bazen içine parola veya API anahtarı da yazılmış olur, bu yüzden incelemede bakılır.</p>',
+            teach: '<p><code>env</code> ortam değişkenlerini listeler: home dizini, dil ve komutların arandığı dizinler (<code>PATH</code>) gibi. Bazen içine parola veya API anahtarı da yazılmış olur, bu yüzden incelemede bakılır.</p>',
             task: 'Ortam değişkenlerinden varsayılan shell\'ini öğren.',
             hint: 'env çıktısında SHELL satırını bul.', solution: 'env',
             why: 'SHELL=/bin/bash. Yalnızca onu görmek için echo $SHELL veya env | grep SHELL de yeter.',
@@ -377,7 +434,7 @@
               { t: 'www-data hesabının shell açamaması', why: 'Bu beklenen ayardır. Servis hesabının terminale ihtiyacı yoktur.' },
               { t: 'destek hesabının uid değerinin 0 olması', ok: true, why: 'Linux yetkiye ada göre değil uid\'ye göre karar verir. uid 0 olan her hesap root\'tur.' },
               { t: 'Parola yerinde x yazması', why: 'x, parola özetinin /etc/shadow dosyasında olduğunu söyler. Her sistemde böyledir.' }] },
-            teach: '<p><code>/etc/passwd</code> makinedeki bütün hesapları tutar, herkes okuyabilir. Her satır <code>:</code> ile ayrılmış yedi alandır:</p><pre>ogrenci:x:1000:1000::/home/ogrenci:/bin/bash\n│       │ │    │   │ │             └ shell\n│       │ │    │   │ └ ev dizini\n│       │ │    │   └ açıklama (burada boş)\n│       │ │    └ gid\n│       │ └ uid (0 = root)\n│       └ parola özeti /etc/shadow içinde\n└ kullanıcı</pre><p>Son alan <code>/usr/sbin/nologin</code> veya <code>/bin/false</code> ise o hesapla terminal açılamaz. Servis hesapları böyledir.</p>',
+            teach: '<p><code>/etc/passwd</code> makinedeki bütün hesapları tutar, herkes okuyabilir. Her satır <code>:</code> ile ayrılmış yedi alandır:</p><pre>ogrenci:x:1000:1000::/home/ogrenci:/bin/bash\n│       │ │    │   │ │             └ shell\n│       │ │    │   │ └ home dizini\n│       │ │    │   └ açıklama (burada boş)\n│       │ │    └ gid\n│       │ └ uid (0 = root)\n│       └ parola özeti /etc/shadow içinde\n└ kullanıcı</pre><p>Son alan <code>/usr/sbin/nologin</code> veya <code>/bin/false</code> ise o hesapla terminal açılamaz. Servis hesapları böyledir.</p>',
             task: 'Bu makinede hangi hesaplar terminal açabilir? Yalnızca shell\'i bash olan satırları göster.',
             hint: 'grep\'e önce aradığın kelimeyi, sonra dosyanın yolunu ver.', solution: 'grep bash /etc/passwd',
             why: 'root, ogrenci ve ayse. Geri kalanı servis hesabı. Tanımadığın bir hesap burada bash ile duruyorsa sorulur.',
