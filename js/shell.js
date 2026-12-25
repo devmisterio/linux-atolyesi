@@ -121,7 +121,10 @@
       if (end || a === '-' || a[0] !== '-') rest.push(a);
       else if (a === '--') end = true;
       else if (a.startsWith('--')) {
-        const k = long[a.slice(2)];
+        // GNU araçları uzun seçeneğin tek anlama gelen kısaltmasını kabul eder
+        const w = a.slice(2), near = w && !Object.hasOwn(long, w) ? Object.keys(long).filter(x => x.startsWith(w)) : [];
+        if (new Set(near.map(x => long[x])).size > 1) throw new ShellError(`${name}: option '${a}' is ambiguous; possibilities: ${near.map(x => `'--${x}'`).join(' ')}\nTry '${name} --help' for more information.`);
+        const k = Object.hasOwn(long, w) ? long[w] : long[near[0]];
         if (!k) throw new ShellError(`${name}: unrecognized option '${a}'\nTry '${name} --help' for more information.`);
         f.add(k);
       } else for (const c of a.slice(1)) {
@@ -307,7 +310,7 @@
         const cut = out.lastIndexOf('/') + 1, dir = out.slice(0, cut), pat = out.slice(cut);
         const re = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(STAR, '.*').replaceAll(ANY, '.') + '$', 'u');
         try {
-          const hit = Object.keys(this.node(dir || '.').kids || {}).filter(k => re.test(k) && (pat[0] === '.' || k[0] !== '.')).sort();
+          const hit = Object.keys(this.node(dir || '.').kids || {}).filter(k => re.test(k) && (pat[0] === '.' || k[0] !== '.')).sort((a, b) => a.localeCompare(b));
           if (hit.length) return hit.map(k => dir + k);
         } catch (e) { /* eşleşme yoksa bash deseni olduğu gibi bırakır */ }
         out = out.replaceAll(STAR, '*').replaceAll(ANY, '?');
@@ -435,7 +438,7 @@
   }
 
   /* ---------- Komutlar ---------- */
-  const REAL = ['touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
+  const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'type', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
   const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
   const human = b => b < 1024 ? String(b) : b < 1048576 ? (b / 1024 < 10 ? (b / 1024).toFixed(1) : Math.ceil(b / 1024)) + 'K' : (b / 1048576 < 10 ? (b / 1048576).toFixed(1) : Math.ceil(b / 1048576)) + 'M';
   const perms = n => (n.dir ? 'd' : '-') + [6, 3, 0].map(s => 'rwx'.split('').map((c, i) => (n.mode >> s) & (4 >> i) ? c : '-').join('')).join('').replace(/.$/, c => n.mode & 0o1000 ? 't' : c);
@@ -470,9 +473,21 @@
 
   const commands = {
     ls(sh, args, { tty }) {
+      // Gerçek ls'te olan ama burada bulunmayan seçenek "invalid option" sayılmaz
+      const odd = args.filter(a => /^-\w+$/.test(a)).join('').match(/[bBcCDfFgGHiIkLmnNopqQsTuUvwxXZ]/);
+      if (odd) throw new ShellError(`Simülasyon: ls -${odd[0]} gerçek Linux'ta var, burada henüz yok.`);
+      // --sort=KELİME: size ve time çalışır, diğer geçerli kelimeler yalnızca gerçek sistemde
+      for (const a of args) {
+        if (a === '--sort') throw new ShellError("ls: option '--sort' requires an argument\nTry 'ls --help' for more information.");
+        const w = (a.match(/^--sort=(.*)/) || [])[1];
+        if (['none', 'version', 'extension', 'width', 'name'].includes(w)) throw new ShellError(`Simülasyon: ls --sort=${w} gerçek Linux'ta var, burada henüz yok.`);
+        if (w !== undefined && w !== 'size' && w !== 'time') throw new ShellError(`ls: invalid argument '${w}' for '--sort'\nValid arguments are:\n${['none', 'time', 'size', 'extension', 'version', 'width'].map(x => `  - '${x}'\n`).join('')}Try 'ls --help' for more information.`);
+      }
       const { f, rest } = opts('ls', args.map(a => a === '--sort=size' ? '-S' : a === '--sort=time' ? '-t' : a), 'aAdhlrRSt1', { all: 'a', 'almost-all': 'A', directory: 'd', 'human-readable': 'h', reverse: 'r', recursive: 'R' });
+      // -S ve -t birlikte verilirse sonuncusu geçerlidir
+      const by = (args.map(a => a === '--sort=size' ? '-S' : a === '--sort=time' ? '-t' : a).filter(a => /^-\w/.test(a)).join('').match(/[St]/g) || []).pop();
       let out = '', err = '';
-      const order = es => { es.sort((a, b) => f.has('S') ? size(b[1]) - size(a[1]) || a[0].localeCompare(b[0]) : f.has('t') ? b[1].mtime - a[1].mtime || a[0].localeCompare(b[0]) : a[0].replace(/^\.+/, '').localeCompare(b[0].replace(/^\.+/, ''))); if (f.has('r')) es.reverse(); return es; };
+      const order = es => { es.sort((a, b) => by === 'S' ? size(b[1]) - size(a[1]) || a[0].localeCompare(b[0]) : by === 't' ? b[1].mtime - a[1].mtime || a[0].localeCompare(b[0]) : a[0].replace(/^\.+/, '').localeCompare(b[0].replace(/^\.+/, ''))); if (f.has('r')) es.reverse(); return es; };
       const show = es => {
         if (f.has('l')) {
           const rows = es.map(([k, n]) => [perms(n), n.dir ? '2' : '1', n.owner, n.group, f.has('h') ? human(size(n)) : String(size(n)), when(n.mtime), k]);
@@ -547,7 +562,7 @@
       const sec = /^[1-8]$/.test(args[0]) && args[1] ? +args[0] : null, name = sec ? args[1] : args[0];
       if (!name) throw new ShellError("What manual page do you want?\nFor example, try 'man man'.");
       const p = page(name, sec);
-      if (!p) throw Object.assign(new ShellError(`No manual entry for ${name}${sec ? ` in section ${sec}` : ''}` + (MAN[name] && MAN[name].builtin ? `\n(${name} bash'in içinde yerleşik bir komut. "${name} --help" dene.)` : '')), { code: 16 });
+      if (!p) throw Object.assign(new ShellError(`No manual entry for ${name}${sec ? ` in section ${sec}` : ''}` + (MAN[name] && MAN[name].builtin ? `\n(${name} bash'in içinde yerleşik bir komut. "${name} --help" dene.)` : REAL.includes(name) ? '\n(Simülasyon: bu sayfa gerçek Linux\'ta var, burada henüz yok.)' : '')), { code: 16 });
       if (tty) { res.pager = { title: `${name}(${p.sec})`, text: p.text }; return { out: '', page: p.text }; }
       return p.text + '\n';
     },
@@ -747,7 +762,10 @@
       const all = sh.past().map((h, i) => `${String(i + 1).padStart(5)}  ${h}\n`);
       return all.slice(args[0] ? Math.max(0, all.length - args[0]) : 0).join('');
     },
-    help: () => 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  ?  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n'
+    help: (sh, [name]) => {
+      if (name && !(Object.hasOwn(MAN, name) && MAN[name].builtin)) throw new ShellError("bash: help: no help topics match `" + name + "'.  Try `help help' or `man -k " + name + "' or `info " + name + "'.");
+      return name ? help(name) : 'Bu simülasyonda çalışan komutlar:\n' + Object.keys(commands).sort().join('  ') + '\n\nAyrıca: |  >  >>  &&  ||  ;  *  ?  $DEGISKEN  Tab ile tamamlama, yukarı/aşağı ok ile geçmiş.\n';
+    }
   };
 
   root.LabShell = { Shell, MACHINES, commands, DEFAULT_PS1 };

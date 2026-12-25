@@ -175,6 +175,42 @@ t('history sayı alır, bilmediği seçeneği yok saymaz', () => {
   assert.equal(sh('pwd', 'history 2').out, '    5  pwd\n    6  history 2\n'); assert.match(sh('history -w').err, /yalnızca -c/); assert.match(sh('history x').err, /numeric argument required/);
   assert.deepEqual(sh('pwd').s.past().slice(-2), ['ssh svc-web@10.10.20.7', 'pwd']); assert.equal(sh('echo $HISTFILE').out, '/home/ogrenci/.bash_history\n'); assert.match(sh('!4').err, /Ctrl\+R/);
 });
+t('ls ipuçları hataya göre değişir', () => {
+  const st = step('hel-ls'), w = (x, l) => { const s = start(x), c = LAB.context(s, s.run(l)); assert(!x.check(c), l); return x.wrong(c) || ''; };
+  [['ls-l', /boşluk/], ['ls/etc', /boşluk/], ['LS', /küçük harf/], ['sl', /yakın/], ['ll', /Bazı/], ['dir', /Bazı/], ['ls --help', /listeyi iste/], ['pwd', /göstermez/], ['cat notlar.txt', /dosyanın içini/], ['ls yok', /Yazımı/], ['ls /etc', /başka bir dizinin/]].forEach(([l, r]) => assert.match(w(st, l), r, l));
+  [['cd /var', /geri dön/], ['ls', /sonuna \/var/], ['ls var', /Yazımı/]].forEach(([l, r]) => assert.match(w({ ...st, ...st.alt }, l), r, l));
+  ['ls -l', 'ls .', 'ls ~', 'ls -la /home/ogrenci', 'cd /etc; ls'].forEach(l => { const s = start(st); assert(st.check(LAB.context(s, s.run(l))), l); });
+});
+t('gizli dosya ipuçları hataya göre değişir', () => {
+  const st = step('hel-hidden'), w = l => { const s = start(st), c = LAB.context(s, s.run(l)); assert(!st.check(c), l); return st.wrong(c) || ''; };
+  [['ls −a', /uzun çizgi/], ['ls - a', /boşluk olmaz/], ['ls a', /Tiresiz/], ['ls --a', /tek tire/], ['ls --help', /starting/], ['man ls', /starting/], ['ls -a /etc', /yol yazma/], ['cd /etc; ls -a', /önce cd/], ['ls .*', /kendin verdin/], ['ls .bashrc', /kendin verdin/],
+    ['ls -a | grep bashrc', /bir kısmı/], ['cat .bashrc', /adları/], ['ls --hidden', /--help/], ['ls -h', /nokta ile/], ['ls', /nokta ile/], ['ls-a', /boşluk/]].forEach(([l, r]) => assert.match(w(l), r, l));
+  ['ls -A', 'ls --all', 'ls -la ~', 'ls -a -l', 'ls -a | grep bash', 'cd /etc; ls -a ~'].forEach(l => { const s = start(st); assert(st.check(LAB.context(s, s.run(l))), l); });
+});
+t('uzun seçenek kısaltması', () => { assert.match(sh('ls --al').err, /ambiguous; possibilities: '--all' '--almost-all'/); assert.match(sh('ls --rev').out, /^yedek/); assert.match(sh('ls --yok').err, /unrecognized/); });
+t('boyut sıralama ipuçları hataya göre değişir', () => {
+  const st = step('hel-size'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  [['ls', /ada göre/], ['ls -l', /Boyutları görüyorsun/], ['ls -lh', /yazılışını/], ['ls -lSr', /en büyük sona/], ['ls -s', /Küçük s/], ['ls -lt', /zamana göre/], ['ls -St', /zamana göre/], ['ls -r', /hâlâ ada/], ['ls S', /Tiresiz/], ['ls -l S', /Tiresiz/], ['ls −S', /uzun çizgi/], ['ls - S', /boşluk olmaz/],
+    ['ls --sort size', /bitişik/], ['ls --size', /tahmin etme/], ['ls --sort=Size', /tahmin etme/], ['ls -l | sort', /metin olarak/], ['du', /disk/], ['ls -S /etc', /yol yazma/], ['cd /etc; ls -S', /önce cd/], ['ls --help', /"size"/], ['man ls', /size/], ['ls-S', /boşluk/]
+  ].forEach(([l, r]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', r, l); });
+  ['ls -S', 'ls -lhS ~', 'ls -l --sort=size', 'ls -tS', 'ls -lS | head -2', 'cd /etc; ls -S ~'].forEach(l => assert(st.check(run(l)), l));
+  const al = st.alt; ['ls -Sr', 'ls -lS --reverse', 'ls -rS ~'].forEach(l => assert(al.check(run(l)), l));
+  [['ls -S', /ters çevir/], ['ls -r', /hâlâ ada/], ['ls --help', /reverse/]].forEach(([l, r]) => { const c = run(l); assert(!al.check(c), l); assert.match(al.wrong(c) || '', r, l); });
+});
+t('ls --sort ve derste verilen yardım örneği', () => {
+  assert.match(sh('ls --sort=Size').err, /invalid argument 'Size' for '--sort'/); assert.match(sh('ls --sort').err, /requires an argument/); assert.match(sh('ls --sort=none').err, /Simülasyon/);
+  assert.match(sh('ls -St').out, /^notlar/); assert.match(sh('ls -tS').out, /^yedek/); assert.match(sh('ls --help | grep recursive').out, /^\s+-R, --recursive.*\n$/);
+});
+t('man ipuçları hataya göre değişir', () => {
+  const st = step('hel-man'), w = (x, l) => { const s = start(x), c = LAB.context(s, s.run(l)); assert(!x.check(c), l); return x.wrong(c) || ''; };
+  [['ls --help', /kısa yardım/], ['manls', /boşluk/], ['man', /adını ver/], ['man -ls', /tire/], ['ls man', /Sıra ters/], ['Man ls', /küçük harf/], ['man LS', /küçük harf/], ['men ls', /manual/], ['info ls', /manual/], ['help ls', /kendi komut/], ['man 2 ls', /Rakam/], ['man cat', /ls komutunun/], ['ls', /başına man/]].forEach(([l, r]) => assert.match(w(st, l), r, l));
+  assert.match(w({ ...st, ...st.alt }, 'man ls'), /uname komutunun/);
+});
+t('man ve help gerçeği gibi', () => {
+  assert(!sh('man ls | cat').out.includes('OPTIONS\n')); assert(sh('man grep | cat').out.includes('OPTIONS\n')); assert.match(sh('man ip | cat').out, /System Administration/); assert.match(sh('man nano').err, /Simülasyon/);
+  assert.match(sh('help cd').out, /Usage: cd/); assert.match(sh('help ls').err, /no help topics match/); assert.match(sh('help').out, /çalışan komutlar/);
+});
+t('ls bilinen ama eksik seçenek', () => { assert.match(sh('ls -F').err, /Simülasyon/); assert.match(sh('ls -y').err, /invalid option/); assert.equal(sh('echo *').out, 'Belgeler Indirilenler notlar.txt rapor.txt Resimler yedek.tar\n'); });
 t('home ve sudo görevlerinde hataya göre ipucu', () => {
   const w = (id, l) => { const st = step(id), s = start(st), c = LAB.context(s, s.run(l)); assert(!st.check(c), l); return st.wrong(c) || ''; };
   [['cd /home', /altında/], ['cd home', /altında/], ['cd ogrenci', /ad yazman/], ['~', /başına cd/], ['cd "~"', /Tırnak/], ['cd ..', /\/var dizinindesin/], ['CD', /küçük harf/], ['pwd', /nerede/]].forEach(([l, r]) => assert.match(w('pra-home', l), r, l));

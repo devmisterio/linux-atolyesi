@@ -3,7 +3,7 @@
   const MAN = {
     ls: { sec: 1, desc: 'list directory contents', syn: 'ls [OPTION]... [FILE]...',
       long: 'List information about the FILEs (the current directory by default).\nSort entries alphabetically if no sorting option is given.',
-      opts: [['-a, --all', 'do not ignore entries starting with .'], ['-A, --almost-all', 'do not list implied . and ..'], ['-d, --directory', 'list directories themselves, not their contents'], ['-h, --human-readable', 'with -l, print sizes like 1K 234M 2G etc.'], ['-l', 'use a long listing format'], ['-r, --reverse', 'reverse order while sorting'], ['-R, --recursive', 'list subdirectories recursively'], ['-S', 'sort by file size, largest first'], ['-t', 'sort by time, newest first'], ['-1', 'list one file per line']] },
+      opts: [['-a, --all', 'do not ignore entries starting with .'], ['-A, --almost-all', 'do not list implied . and ..'], ['-d, --directory', 'list directories themselves, not their contents'], ['-h, --human-readable', 'with -l, print sizes like 1K 234M 2G etc.'], ['-l', 'use a long listing format'], ['-r, --reverse', 'reverse order while sorting'], ['-R, --recursive', 'list subdirectories recursively'], ['-S', 'sort by file size, largest first'], ['--sort=WORD', 'sort by WORD instead of name: size (-S), time (-t)'], ['-t', 'sort by time, newest first'], ['-1', 'list one file per line']] },
     cd: { builtin: true, desc: 'change the shell working directory', syn: 'cd [dir]', long: 'Change the current directory to DIR. The default DIR is the value of HOME.\n"cd -" returns to the previous directory.', opts: [] },
     pwd: { sec: 1, desc: 'print name of current/working directory', syn: 'pwd [OPTION]...', long: 'Print the full filename of the current working directory.', opts: [] },
     cat: { sec: 1, desc: 'concatenate files and print on the standard output', syn: 'cat [OPTION]... [FILE]...', long: 'Concatenate FILE(s) to standard output.', opts: [['-n, --number', 'number all output lines']] },
@@ -47,7 +47,7 @@
     export: { builtin: true, desc: 'set export attribute for shell variables', syn: 'export [name[=value] ...]', long: 'Mark each NAME for automatic export to the environment.', opts: [] },
     exit: { builtin: true, desc: 'exit the shell', syn: 'exit', long: 'Exit the current shell.', opts: [] },
     logout: { builtin: true, desc: 'exit a login shell', syn: 'logout', long: 'Exit a login shell. Returns an error if not executed in a login shell.', opts: [] },
-    help: { builtin: true, desc: 'display information about builtin commands', syn: 'help', long: 'List the commands this simulation knows.', opts: [] }
+    help: { builtin: true, desc: 'display information about builtin commands', syn: 'help [name]', long: 'Without NAME, list the commands this simulation knows.', opts: [] }
   };
   // Yalnızca apropos aramalarında görünen, komutu simüle edilmeyen sayfalar.
   const EXTRA = [
@@ -66,13 +66,15 @@
     'passwd.5': 'PASSWD(5)                  File Formats                  PASSWD(5)\n\nNAME\n       passwd - the password file\n\nDESCRIPTION\n       /etc/passwd contains one line for each user account, with seven\n       fields delimited by colons (":"). These fields are:\n\n       •   login name\n       •   optional encrypted password ("x" means it is in /etc/shadow)\n       •   numerical user ID\n       •   numerical group ID\n       •   user name or comment field\n       •   user home directory\n       •   optional user command interpreter\n\nSEE ALSO\n       passwd(1), shadow(5)'
   };
   const indent = (s, n) => s.split('\n').map(l => l && ' '.repeat(n) + l).join('\n');
+  // GNU coreutils sayfaları seçenekleri ayrı başlık yerine DESCRIPTION altında verir
+  const CORE = ['ls', 'cat', 'head', 'tail', 'sort', 'wc', 'date', 'echo', 'uname', 'who', 'whoami', 'id', 'groups', 'pwd', 'env', 'printenv'];
   function page(name, sec) {
     if (PAGES[name + '.' + sec]) return { sec, text: PAGES[name + '.' + sec] };
     const m = MAN[name];
     if (m && !m.builtin && (!sec || sec === m.sec)) {
       const tag = `${name.toUpperCase()}(${m.sec})`;
-      let t = `${tag}                  User Commands                  ${tag}\n\nNAME\n       ${name} - ${m.desc}\n\nSYNOPSIS\n${indent(m.syn, 7)}\n\nDESCRIPTION\n${indent(m.long, 7)}`;
-      if (m.opts.length) t += '\n\nOPTIONS\n' + m.opts.map(o => `       ${o[0]}\n              ${o[1]}`).join('\n\n');
+      let t = `${tag}                  ${m.sec === 8 ? 'System Administration' : 'User Commands'}                  ${tag}\n\nNAME\n       ${name} - ${m.desc}\n\nSYNOPSIS\n${indent(m.syn, 7)}\n\nDESCRIPTION\n${indent(m.long, 7)}`;
+      if (m.opts.length) t += (CORE.includes(name) ? '\n\n' : '\n\nOPTIONS\n') + m.opts.map(o => `       ${o[0]}\n              ${o[1]}`).join('\n\n');
       return { sec: m.sec, text: t };
     }
     const e = EXTRA.find(x => x[0] === name && (!sec || x[1] === sec));

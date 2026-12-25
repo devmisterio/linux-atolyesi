@@ -40,6 +40,78 @@
     if (c.err.includes('No such file')) return /~/.test(l) ? '~ burada senin home dizinin. Shell onu sudo çalışmadan önce açar.' : /[A-Z]/.test(l) ? 'Linux büyük ve küçük harfi ayırır. Yol /root/not.txt.' : 'Dosyanın tam yolunu yaz: /root/not.txt';
     if (c.err.includes('Is a directory')) return 'Bu bir dizin. Yolun sonuna dosyanın adını ekle.';
   };
+  // ls görevlerinde yapılan hataya göre ipucu. dir: listelenmesi istenen dizin
+  const listed = (c, dir) => c.ran.some(x => x.name === 'ls' && !x.err && !x.args.includes('--help') && !/^-\w*d/.test(x.args[0] || '') && (p => (p.length ? p : ['.']).some(a => c.shell.abs(a) === dir))(x.args.filter(a => a[0] !== '-')));
+  const lsHint = c => {
+    const l = c.line.trim();
+    if (/^ls-/.test(l)) return 'ls ile seçeneğin arasına boşluk koy.';
+    if (/^ls[/~.]/.test(l)) return 'ls ile yolun arasına boşluk koy.';
+    if (/^L[Ss]\b/.test(l)) return 'Linux büyük ve küçük harfi ayırır. Komutun adı küçük harfle ls.';
+    if (/^(1s|is|sl|s|l)\b/.test(l)) return 'Çok yakın. Komut "list" kelimesinden gelir: önce l, sonra s.';
+    if (/^(ll|la|dir)\b/.test(l)) return 'Bazı sistemlerde bu da çalışır. Her Linux\'ta bulunan komut ise ls.';
+    if (c.arg('ls', '--help')) return 'Yardımı açtın. Seçeneklere birazdan geleceğiz, şimdi listeyi iste.';
+    if (/^pwd\b/.test(l)) return 'pwd yalnızca dizinin adını yazar, içindekileri göstermez.';
+    if (/^cat\b/.test(l)) return 'cat bir dosyanın içini gösterir. Dizindeki adları listeleyen komut başka.';
+    if (c.err.includes('No such file')) return 'Böyle bir dosya ya da dizin yok. Yazımı kontrol et.';
+  };
+  // Gizli dosya görevinde yapılan hataya göre ipucu
+  const allFlag = a => /^-\w*[aA]/.test(a) || a === '--all' || a === '--almost-all';
+  const hiddenHint = c => {
+    const l = c.line.trim(), ls = c.ran.filter(x => x.name === 'ls').pop();
+    if (/^ls\s+[−–—]/.test(l)) return 'Bu, eksi işareti değil uzun çizgi. Klavyedeki - tuşunu kullan.';
+    if (/^ls\s+-\s+\w/.test(l)) return 'Tire ile harf arasında boşluk olmaz.';
+    if (/^ls\s+[aA]$/.test(l)) return 'Tiresiz yazınca ls bunu dosya adı sandı. Seçenek - ile başlar.';
+    if (/^ls\s+--[aA]$/.test(l)) return 'Tek harfli seçenek tek tire alır, uzun adı iki tire.';
+    if (c.arg('ls', '--help')) return 'Doğru yerdesin. "starting with ." geçen satırı bul ve o seçenekle ls çalıştır.';
+    if (c.used('man') && !c.err) return 'Kılavuz açık. / yazıp "starting" kelimesini ara, bulduğun seçeneği q ile çıkınca dene.';
+    if (ls && !ls.err && ls.args.some(allFlag)) return c.shows('.bashrc') ? 'Seçenek doğru ama bu listede yalnızca bir kısmı var. Seçeneği tek başına dene.' : `Seçenek doğru ama başka bir dizini listeledin. Home dizini için ${c.shell.cwd === c.shell.vars.HOME ? 'yol yazma' : 'önce cd yaz'}.`;
+    if (/^(ls|echo)\b.*\s\.\w*\*?/.test(l) && c.out.includes('.bash')) return 'Bu adlar göründü çünkü onları kendin verdin. Aranan, ls\'e hepsini göstermesini söyleyen seçenek.';
+    if (/^cat\b/.test(l)) return 'cat bir dosyanın içini gösterir. Burada adları listeletiyorsun.';
+    if (/^ls\s+--?\w/.test(l) && c.err) return 'Böyle bir seçenek burada yok. Tahmin etmek yerine ls --help çıktısına bak.';
+    if (ls && !ls.err) return 'Listede nokta ile başlayan dosya yok. Bunun için bir seçenek var.';
+    return lsHint(c);
+  };
+  // Boyuta göre sıralama görevi: istenen yönde ve home dizininde mi
+  const lastLs = c => c.ran.filter(x => x.name === 'ls').pop() || { args: [] };
+  const sortedBy = a => (a.map(x => x === '--sort=size' ? '-S' : x === '--sort=time' ? '-t' : x).filter(x => /^-\w/.test(x)).join('').match(/[St]/g) || []).pop();
+  const reversed = a => a.some(x => /^-\w*r/.test(x) || /^--rev/.test(x));
+  const bySize = (c, rev) => { const x = lastLs(c); return c.shows('yedek.tar') && listed(c, c.shell.vars.HOME) && sortedBy(x.args) === 'S' && reversed(x.args) === rev; };
+  const sizeHint = (c, rev) => {
+    const l = c.line.trim(), x = lastLs(c), by = sortedBy(x.args);
+    if (/^ls\s+[−–—]/.test(l)) return 'Bu, eksi işareti değil uzun çizgi. Klavyedeki - tuşunu kullan.';
+    if (/^ls\s+-\s+\w/.test(l)) return 'Tire ile harf arasında boşluk olmaz.';
+    if (/^ls\s+(-l\s+)?[sS]$/.test(l)) return 'Tiresiz yazınca ls bunu dosya adı sandı. Seçenek - ile başlar.';
+    if (c.arg('ls', '--help')) return `Doğru yerdesin. "${rev && !/size/.test(l) ? 'size" ve "reverse' : 'size'}" geçen satıra bak.`;
+    if (c.used('man') && !c.err) return 'Kılavuz açık. / yazıp "size" kelimesini ara, bulduğun seçeneği q ile çıkınca dene.';
+    if (/^ls\s+--sort(\s|$)/.test(l)) return 'Uzun seçenekte değer = ile bitişik yazılır, arada boşluk olmaz.';
+    if (/^ls\s+--(size|sort=)/.test(l) && c.err) return 'Uzun adı tahmin etme. ls --help çıktısında "size" geçen satırlara bak.';
+    if (/^ls\s.*-\w*s/.test(l)) return 'Küçük s farklı bir seçenek. Yardım çıktısındaki harfe dikkat et.';
+    if (/\|\s*sort\b/.test(l)) return 'sort satırları metin olarak sıralar, boyuta bakmaz. ls kendi içinde boyuta göre sıralayabilir.';
+    if (/^(du|df)\b/.test(l)) return 'Bu komut disk kullanımı içindir. Burada ls\'in bir seçeneği yeterli.';
+    if (by === 'S' && !x.err && !listed(c, c.shell.vars.HOME)) return `Seçenek doğru ama başka bir dizini listeledin. Home dizini için ${c.shell.cwd === c.shell.vars.HOME ? 'yol yazma' : 'önce cd yaz'}.`;
+    if (by === 'S' && !x.err && reversed(x.args) !== rev) return rev ? 'Boyuta göre sıraladın ama en büyük başta. Sırayı ters çevir.' : '-r sırayı ters çeviriyor, bu yüzden en büyük sona kaldı.';
+    if (by === 't') return '-t zamana göre sıralar. Sana boyut gerekiyor.';
+    if (reversed(x.args) && !x.err) return 'Sırayı ters çevirdin ama sıralama hâlâ ada göre. Boyut seçeneğini de bul.';
+    if (x.args.some(a => /^-\w*h/.test(a)) && !x.err) return '-h yalnızca boyutun yazılışını değiştirir, sıralamaya dokunmaz.';
+    if (x.args.some(a => /^-\w*l/.test(a)) && !x.err) return 'Boyutları görüyorsun ama sıralama ada göre.';
+    if (c.used('ls') && !c.err) return 'Bu liste ada göre sıralı. Boyuta göre sıralayan seçeneği ls --help ile bul.';
+    return lsHint(c);
+  };
+  // man görevlerinde yapılan hataya göre ipucu. cmd: kılavuzu istenen komut
+  const manHint = (c, cmd) => {
+    const l = c.line.trim();
+    if (c.arg(cmd, '--help')) return 'Bu kısa yardım. Bu adımda tam kılavuzu aç: man.';
+    if (/^man\w+/.test(l)) return 'man ile komutun adı arasına boşluk koy.';
+    if (/^man$/.test(l)) return `Hangi sayfayı istediğini yazmadın. Ardından komutun adını ver: ${cmd}.`;
+    if (/^man\s+-(?!k)/.test(l)) return 'Komutun adını tire koymadan yaz.';
+    if (/^\S+\s+man$/.test(l)) return 'Sıra ters: önce man, sonra kılavuzunu istediğin komut.';
+    if (/^(Man|MAN)\b/.test(l) || new RegExp('^man\\s+' + cmd + '$', 'i').test(l) && !new RegExp(cmd + '$').test(l)) return 'Linux büyük ve küçük harfi ayırır. Hepsini küçük harfle yaz.';
+    if (/^(men|mna|nam|manual|info)\b/.test(l)) return 'Komutun adı man, "manual" kelimesinin kısaltması.';
+    if (/^help\b/.test(l)) return 'help yalnızca bash\'in kendi komutlarını anlatır. Diğerleri için man kullan.';
+    if (/^man\s+[2-8]\s/.test(l)) return 'Rakam kılavuzun bölümünü seçer. Bu adımda rakam yazmana gerek yok.';
+    if (c.used('man')) return `Bu adımda ${cmd} komutunun kılavuzunu aç.`;
+    if (new RegExp('^' + cmd + '\\b').test(l)) return `Komutu çalıştırdın. Kılavuzu için başına man yaz.`;
+  };
   // PS1'e değer verirken yapılan hataya göre ipucu
   const ps1Hint = c => {
     const l = c.line.trim();
@@ -237,45 +309,50 @@
       {
         id: 'getting-help', title: 'Yardım Almak', kind: 'interactive',
         steps: [
-          { id: 'hel-ls', banner: 'images/kilavuz.jpg',
-            teach: '<p>Bu dersin amacı komut ezberlemek değil, bilmediğin seçeneği kendin bulmak. Denemeleri <code>ls</code> üzerinde yapacaksın: dizindeki dosyaları listeler.</p>',
+          { id: 'hel-ls', banner: 'images/ls.jpg',
+            alt: { task: '/var dizinine geçmeden, içinde neler olduğunu listele.', hint: 'ls ve ardından dizinin yolu.', solution: 'ls /var',
+            why: 'ls yol verince o dizini listeler, sen yerinde kalırsın. Yol vermezsen bulunduğun dizini listeler.',
+            check: c => listed(c, '/var') && c.shell.cwd !== '/var',
+            wrong: c => c.shell.cwd === '/var' ? '/var dizinine geçtin. cd ile geri dön, yolu doğrudan ls komutuna ver.' : c.used('ls') && !c.err && !c.arg('ls', '--help') ? 'Bu başka bir dizinin listesi. ls\'in sonuna /var yaz.' : lsHint(c) },
+            teach: '<p>Bir aracın bütün seçeneklerini ezberlemen gerekmez, nerede arayacağını bilmen yeter. Bu derste bunun yollarını göreceksin: <code>man</code>, <code>--help</code> ve <code>apropos</code>.</p><p>Denemeleri <code>ls</code> üzerinde yapacaksın. <code>ls</code>, bulunduğun dizindeki dosya ve dizinlerin adlarını listeler. Sonuna yol yazarsan o dizini listeler: <code>ls /etc</code>.</p>',
             task: 'Bulunduğun dizinde neler olduğunu listele.',
-            hint: 'İki harfli bir komut, "list" kelimesinden gelir.', solution: 'ls',
-            why: 'Dosya ve dizin adlarını gördün. Boyut, izin ve gizli dosyalar burada yok, onlar için seçenek gerekiyor.',
-            check: c => c.used('ls') && c.code === 0 },
-          { id: 'hel-man',
+            hint: 'İki harfli bir komut, "list" kelimesinden gelir. Yol yazmana gerek yok.', solution: 'ls',
+            why: 'Yalnızca adları gördün. Boyut, tarih, izinler ve gizli dosyalar için ls\'e seçenek vermek gerekir. Onları kılavuzdan kendin bulacaksın.',
+            check: c => listed(c, c.shell.cwd),
+            wrong: c => c.used('ls') && !c.err && !c.arg('ls', '--help') ? 'Bu başka bir dizinin listesi. Bulunduğun dizin için yalnızca ls yaz.' : lsHint(c) },
+          { id: 'hel-man', banner: 'images/man.jpg',
             alt: { task: 'Bu kez uname komutunun man sayfasını aç. Sayfada / ile "release" kelimesini arayabilirsin.', hint: 'man ve ardından komutun adı.', solution: 'man uname',
-            why: 'Aynı sayfa düzeni her komutta var: NAME, SYNOPSIS, OPTIONS.',
+            why: 'Bölüm başlıkları aynı: NAME, SYNOPSIS, DESCRIPTION. Birini okumayı öğrenince diğerlerinde de yolunu bulursun.',
             check: c => c.ran.some(x => x.name === 'man' && x.page && x.args.includes('uname')),
-            wrong: c => c.arg('uname', '--help') && 'Bu kısa yardım. Bu adımda tam kılavuzu aç.' },
-            teach: '<p><code>man &lt;komut&gt;</code> ayrıntılı kılavuzu açar. İçinde gezinmek için:</p><table><tr><td><kbd>↓</kbd> <kbd>Boşluk</kbd></td><td>Aşağı in</td></tr><tr><td><kbd>/</kbd></td><td>Kelime ara, <kbd>n</kbd> ile sonrakine geç</td></tr><tr><td><kbd>q</kbd></td><td>Çık</td></tr></table>',
+            wrong: c => manHint(c, 'uname') },
+            teach: '<p><code>man &lt;komut&gt;</code> kılavuz sayfasını açar. <b>NAME</b> ne işe yaradığını, <b>SYNOPSIS</b> nasıl yazıldığını, <b>DESCRIPTION</b> ayrıntıları ve çoğu zaman seçenekleri anlatır.</p><table><tr><td><kbd>↓</kbd> <kbd>Boşluk</kbd></td><td>Satır satır, sayfa sayfa in</td></tr><tr><td><kbd>/</kbd></td><td>Kelime ara, <kbd>n</kbd> ile sonrakine geç</td></tr><tr><td><kbd>q</kbd></td><td>Çık</td></tr></table>',
             task: 'ls komutunun man sayfasını aç, biraz gez, sonra q ile çık.',
             hint: 'man yaz, ardından kılavuzunu istediğin komutun adını ver.', solution: 'man ls',
-            why: 'NAME ne işe yaradığını, SYNOPSIS nasıl yazıldığını, OPTIONS ise seçenekleri anlatır.',
+            why: 'Gerçek sistemde bu sayfa çok daha uzundur. Baştan sona okumak yerine / ile aradığın kelimeye git.',
             check: c => c.ran.some(x => x.name === 'man' && x.page && x.args.includes('ls')),
-            wrong: c => c.arg('ls', '--help') ? 'Bu kısa yardım. Bu adımda tam kılavuzu aç: man.' : c.used('man') && 'Bu adımda ls komutunun kılavuzunu aç.' },
-          { id: 'hel-hidden',
+            wrong: c => manHint(c, 'ls') },
+          { id: 'hel-hidden', banner: 'images/gizli.jpg',
             alt: { question: 'SYNOPSIS satırına göre hangisi zorunlu?', output: 'grep [OPTION]... PATTERN [FILE]...', options: [
               { t: 'OPTION', why: 'Köşeli parantez içinde, yani isteğe bağlı.' },
               { t: 'FILE', why: 'Köşeli parantez içinde. Dosya vermezsen grep girdiyi pipe\'tan okuyabilir.' },
               { t: 'PATTERN', ok: true, why: 'Köşeli parantez içinde olmayan tek parça bu. Üç nokta ise "birden çok olabilir" demek.' }] },
-            teach: '<p>SYNOPSIS satırındaki köşeli parantez "isteğe bağlı" demektir: <code>ls [OPTION]... [FILE]...</code>. Yani <code>ls</code> tek başına da çalışır.</p><p>Adı nokta ile başlayan dosyalar gizli sayılır ve <code>ls</code> onları göstermez.</p>',
+            teach: '<p>SYNOPSIS satırı komutun nasıl yazıldığını gösterir: <code>ls [OPTION]... [FILE]...</code>. Köşeli parantez isteğe bağlı, üç nokta birden çok olabilir demektir. Yani <code>ls</code> tek başına da çalışır.</p><p>Adı nokta ile başlayan dosyalar gizlidir, <code>ls</code> onları kendiliğinden göstermez. Çoğu ayar dosyasıdır. Gizli olmaları onları korumaz, yalnızca listeyi sade tutar.</p>',
             task: 'Home dizinindeki gizli dosyaları da listele. Gereken seçeneği man sayfasından veya --help çıktısından bul.',
             hint: 'Kılavuzda "entries starting with ." geçen satırı ara.', solution: 'ls -a',
-            why: '.bashrc ve .bash_history göründü. -a hepsini gösterir, -A ise . ve .. satırlarını atlar.',
-            check: c => c.used('ls') && c.shows('.bashrc'),
-            wrong: c => c.flag('ls', 'a') || c.flag('ls', 'A') ? 'Seçenek doğru ama başka bir dizindesin. Home dizinine dönmek için cd yaz.' : c.arg('ls', '--help') ? 'Doğru yerdesin. "starting with ." geçen satırı bul ve o seçenekle ls çalıştır.' : c.used('ls') && 'Listede nokta ile başlayan dosya yok. Bunun için bir seçenek var.' },
-          { id: 'hel-size',
+            why: '.bashrc ve .bash_history göründü. -a ile gelen . bulunduğun dizin, .. ise üst dizindir. -A bu ikisini atlar.',
+            check: c => c.shows('.bashrc') && c.shows('.bash_history') && c.ran.some(x => x.name === 'ls' && x.args.some(allFlag)) && listed(c, c.shell.vars.HOME),
+            wrong: hiddenHint },
+          { id: 'hel-size', banner: 'images/boyut.jpg',
             alt: { task: 'Home dizinini, en küçük dosya en başta olacak şekilde listele.', hint: 'Boyut sıralamasını bir seçenekle ters çevirebilirsin: "reverse".', solution: 'ls -lSr',
             why: '-S büyükten küçüğe sıralar, -r sırayı ters çevirir. Kısa seçenekler birleştirilebilir.',
-            check: c => c.used('ls') && (c.flag('ls', 'S') || c.arg('ls', '--sort=size')) && (c.flag('ls', 'r') || c.arg('ls', '--reverse')) && c.shows('yedek.tar'),
-            wrong: c => c.flag('ls', 'S') ? 'Boyuta göre sıraladın ama en büyük başta. Sırayı ters çevir.' : c.flag('ls', 'r') && 'Ters çevirdin ama sıralama ada göre. Boyut seçeneğini de ekle.' },
-            teach: '<p><code>--help</code> çoğu araçta kısa bir özet verir ve pager açmaz. Yalnızca bir seçeneği hatırlaman gerekiyorsa man\'den hızlıdır. Uzunsa pipe ile süzebilirsin:</p><pre>ls --help | grep hidden</pre>',
+            check: c => bySize(c, true),
+            wrong: c => sizeHint(c, true) },
+            teach: '<p><code>&lt;komut&gt; --help</code> çoğu araçta kısa bir özet yazar ve pager açmaz. Bir seçeneği hatırlamak için man\'den hızlıdır. Çıktı uzunsa pipe ile süzebilirsin:</p><pre>ls --help | grep recursive</pre><p>Solda bir seçeneğin kısa ve uzun adı yan yana durur, <code>-a</code> ve <code>--all</code> gibi. İkisi aynı işi yapar. Hiçbir sıralama seçeneği vermezsen <code>ls</code> ada göre sıralar.</p>',
             task: 'Home dizinini, en büyük dosya en başta olacak şekilde listele.',
             hint: 'Yardım çıktısında "size" kelimesini ara. Büyük ve küçük harfli seçenekler farklıdır.', solution: 'ls -lS',
-            why: 'yedek.tar en üstte. -S boyuta göre sıralar. -l eklersen boyutu da görürsün, -h ile okunur olur: ls -lhS.',
-            check: c => c.used('ls') && (c.flag('ls', 'S') || c.arg('ls', '--sort=size')) && !c.flag('ls', 'r') && c.shows('yedek.tar'),
-            wrong: c => c.flag('ls', 'S') && c.flag('ls', 'r') ? '-r sırayı ters çeviriyor, bu yüzden en büyük sona kaldı.' : c.flag('ls', 's') ? 'Küçük s farklı bir seçenek. Yardım çıktısındaki harfe dikkat et.' : c.flag('ls', 't') ? '-t zamana göre sıralar. Sana boyut gerekiyor.' : c.arg('ls', '--help') ? 'Doğru yerdesin. "size" geçen satıra bak.' : c.flag('ls', 'l') && 'Boyutları görüyorsun ama sıralama ada göre.' },
+            why: 'yedek.tar en başta. -l eklersen boyutu da görürsün, -h ile okunur olur: ls -lhS. Dizinlerde yazan 4096, içindekilerin toplamı değildir.',
+            check: c => bySize(c, false),
+            wrong: c => sizeHint(c, false) },
           { id: 'hel-error',
             alt: { question: 'Bu mesaja göre sorun ne?', output: '$ cd /root\nbash: cd: /root: Permission denied', options: [
               { t: '/root diye bir dizin yok', why: 'O zaman son parçada "No such file or directory" yazardı.' },
