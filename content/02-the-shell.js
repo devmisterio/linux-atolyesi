@@ -1,5 +1,18 @@
 (function () {
   const hasLine = (c, v) => c.out.split('\n').some(l => l.trim() === v);
+  // cd görevlerinde yapılan hataya göre ipucu
+  const cdHint = c => {
+    const line = c.line.trim(), ran = c.ran.filter(x => x.name === 'cd').pop(), a = ran && ran.args[0];
+    if (/^cd[/.~]/.test(line)) return 'cd ile yolun arasına boşluk koy.';
+    if (/^CD\b/i.test(line) && !/^cd\b/.test(line)) return 'Linux büyük ve küçük harfi ayırır. Komutun adı küçük harfle cd.';
+    if (/^[/~]\S*$/.test(line)) return 'Yalnızca yolu yazdın. O dizine geçmek için başına cd koy.';
+    if (!ran) return;
+    if (ran.err.includes('Permission denied')) return 'Bu dizine girme yetkin yok.';
+    if (ran.err.includes('Not a directory')) return 'Bu bir dizin değil. cd yalnızca dizine geçer.';
+    if (ran.err.includes('No such file')) return /[A-Z]/.test(a) ? 'Linux büyük ve küçük harfi ayırır. Yolu küçük harfle dene.' :
+      a[0] === '/' ? `${a} diye bir dizin yok. Yazımı kontrol et.` : `"${a}" / ile başlamadığı için ${c.shell.cwd} içinde arandı. Tam yol için başına / koy.`;
+    return `Şu an ${c.shell.cwd} dizinindesin.`;
+  };
   LAB.addChapter({
     no: 2, title: 'Shell Kullanımı', banner: 'images/02-the-shell.jpg',
     lessons: [
@@ -21,13 +34,25 @@
             alt: { task: '/var/log dizinine geç. Prompt\'taki dizin değişmeli.', hint: 'cd ve ardından tam yol.', solution: 'cd /var/log',
             why: 'Prompt artık /var/log gösteriyor. Yol / ile başladığı için nerede olduğundan bağımsız çalışır.',
             check: c => c.shell.cwd === '/var/log',
-            wrong: c => c.used('cd') && `Şu an ${c.shell.cwd} dizinindesin.` },
-            teach: '<p>Prompt sen gezdikçe değişir. <code>cd &lt;dizin&gt;</code> ile dizin değiştirebilirsin.</p>',
+            wrong: cdHint },
+            teach: '<p>Shell\'de her zaman bir dizinin içindesin. <code>cd &lt;dizin&gt;</code> seni başka bir dizine taşır, prompt da yeni yerini gösterir.</p><p><code>/</code> ile başlayan yol <b>tam yoldur</b>: nerede olursan ol aynı yere gider. <code>/</code> ile başlamayan yol <b>görelidir</b>: bulunduğun dizinden aranır.</p><p>Sunucu incelerken önce buna bak: <code>/etc</code> ayarları, <code>/var/log</code> kayıtları tutar.</p>',
             task: '/etc dizinine geç ve prompt\'un nasıl değiştiğine bak.',
             hint: 'cd komutundan sonra gideceğin yolu yaz.', solution: 'cd /etc',
             why: '~ yerine /etc yazıyor. Nerede olduğunu komut çalıştırmadan görebiliyorsun.',
             check: c => c.shell.cwd === '/etc',
-            wrong: c => c.used('cd') && `Şu an ${c.shell.cwd} dizinindesin. Yolun başına / koymazsan bulunduğun dizinin içinde aranır.` },
+            wrong: cdHint },
+          { id: 'pro-relative', clean: true, setup: ['cd /var'],
+            alt: { setup: ['cd /var/log'], task: '/var/log dizinindesin. Göreli yolla bir üst dizine çık.', hint: 'Üst dizinin kısa adı iki noktadır.', solution: 'cd ..',
+            why: '.. her dizinde bir üst dizini gösterir. /var/log içinden /var dizinine çıktın.',
+            check: c => c.shell.cwd === '/var' && c.ran.some(x => x.name === 'cd' && /^\./.test(x.args[0] || '')),
+            wrong: c => c.shell.cwd === '/var' ? 'Doğru yerdesin ama göreli yol kullanmadın. cd log ile geri dön ve iki noktayla dene.' : cdHint(c) },
+            teach: '<p>Göreli yol bulunduğun dizinden başlar, bu yüzden daha kısadır. Yanlış dizindeysen aynı komut hata verir ya da seni başka bir yere götürür. <code>..</code> bir üst dizini gösterir.</p>',
+            task: '/var dizinindesin. İçindeki log dizinine, yolun başına / koymadan geç.',
+            hint: 'Dizin zaten bulunduğun yerin içinde. Yalnızca adını vermen yeter.', solution: 'cd log',
+            why: 'log, bulunduğun /var içinde arandı ve prompt /var/log oldu. Aynı komut ev dizininde hata verirdi, cd /var/log ise her yerden çalışır.',
+            check: c => c.shell.cwd === '/var/log' && c.shell.s.prev !== '/var/log' && c.ran.some(x => x.name === 'cd' && /^[^/~-]/.test(x.args[0] || '')),
+            wrong: c => c.shell.cwd === '/var/log' ? 'Doğru yerdesin ama tam yol kullandın. cd .. ile çık ve bu kez / olmadan dene.' : c.arg('cd', '/log') ? '/ ile başladığı için log kök dizinde arandı. Baştaki / olmadan dene.' :
+              c.used('cd') && c.shell.cwd !== '/var' ? `Şu an ${c.shell.cwd} dizinindesin. cd /var ile geri dön.` : c.err ? cdHint(c) : undefined },
           { id: 'pro-root',
             alt: { question: 'Tek bir komutu root olarak çalıştırman gerekiyor. Neden "sudo -i" yerine "sudo <komut>" yazarsın?', options: [
               { t: 'sudo -i yalnızca root kullanıcısında çalışır', why: 'Tam tersi: root olmayan ama sudo yetkisi olan kullanıcı içindir.' },

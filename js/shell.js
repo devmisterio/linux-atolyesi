@@ -349,7 +349,14 @@
     exec([name, ...args], stdin, tty, res) {
       let r = { out: '', err: '', code: 0 };
       try {
+        const bin = /^(?:\/usr)?\/s?bin\/([^/]+)$/.exec(name);
+        if (bin && Object.hasOwn(commands, bin[1]) && !MAN[bin[1]].builtin) name = bin[1];
         const fn = Object.hasOwn(commands, name) ? commands[name] : null;
+        if (!fn && name.includes('/')) {
+          const fail = (t, code) => { throw Object.assign(new ShellError(`bash: ${name}: ${t}`), { code }); };
+          let n; try { n = this.node(name); } catch (e) { fail(e.message, e.message.startsWith('No such') ? 127 : 126); }
+          fail(n.dir ? 'Is a directory' : n.mode & 0o111 ? 'Simülasyon: dosya çalıştırma henüz desteklenmiyor.' : 'Permission denied', 126);
+        }
         if (!fn) {
           const known = EXTRA.some(e => e[0] === name && e[1] !== 5) || REAL.includes(name);
           throw Object.assign(new ShellError(`bash: ${name}: command not found` + (known ? '\n(Simülasyon: bu komut gerçek Linux\'ta var, burada henüz yok.)' : '')), { code: 127 });

@@ -54,6 +54,7 @@ Terminal adımı:
 { id: 'benzersiz-id', teach: '<p>Anlatım</p>', task: 'Ne yapılacak?',
   hint: 'İpucu', solution: 'uname -r', why: 'Neden doğru?',
   setup: ['cd /etc'],      // isteğe bağlı: adım tek başına açılınca çalışır
+  clean: true,             // isteğe bağlı: sırayla gelince de yeni oturum açılır ve setup çalışır
   machine: 'depo',         // isteğe bağlı: başka makine
   check: c => c.shows('6.1.0'),
   wrong: c => c.used('uname') && 'Yanlış cevaba özel açıklama' }

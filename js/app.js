@@ -42,8 +42,8 @@
     $('#main').classList.toggle('quiz', !!(st && st.question));
     if (needsTerm) {
       const machine = st.machine || 'atolye';
-      // Sırayla ilerlerken oturum sürer; atlayınca, tekrarda veya makine değişince yenisi açılır.
-      if (fresh || view.review || (st.practice && st.setup) || !shell || shell.machineId !== machine) {
+      // Sırayla ilerlerken oturum sürer; atlayınca, tekrarda, clean adımlarda veya makine değişince yenisi açılır.
+      if (fresh || view.review || (st.practice && st.setup) || st.clean || !shell || shell.machineId !== machine) {
         shell = new Shell(machine); (st.setup || []).forEach(l => shell.run(l)); shell.history = [];
         Term.reset(shell);
       }
