@@ -67,7 +67,7 @@
       {
         id: 'getting-help', title: 'Getting Help', kind: 'interactive',
         steps: [
-          { id: 'hel-ls',
+          { id: 'hel-ls', banner: 'images/kilavuz.jpg',
             teach: '<p>Bu dersin amacı komut ezberlemek değil, bilmediğin seçeneği kendin bulmak. Denemeleri <code>ls</code> üzerinde yapacaksın: dizindeki dosyaları listeler.</p>',
             task: 'Bulunduğun dizinde neler olduğunu listele.',
             hint: 'İki harfli bir komut, "list" kelimesinden gelir.', solution: 'ls',
@@ -134,7 +134,7 @@
       {
         id: 'system-information', title: 'System Information', kind: 'interactive',
         steps: [
-          { id: 'sys-whoami',
+          { id: 'sys-whoami', banner: 'images/kesif.jpg',
             teach: '<p>Yeni bir sisteme girdiğinde ilk soru "kimim?" olur. Hangi kullanıcı olduğun neye erişebileceğini belirler.</p>',
             task: 'Hangi kullanıcıyla çalıştığını öğren.',
             hint: 'İngilizce "who am I" sorusunu boşluksuz yaz.', solution: 'whoami',

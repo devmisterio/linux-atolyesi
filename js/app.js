@@ -223,6 +223,7 @@
 
   function renderEnd(wrap) {
     const rv = reviewIds();
+    if (view.lesson || !rv.length) { const f = el('div'); f.innerHTML = LAB.fig('son', 1520, 515, { gears: [[777, 265, 99]] }); wrap.append(f); }
     if (view.review) {
       wrap.append(el('h1', '', rv.length ? 'Tur bitti' : 'Listede bir şey kalmadı'), el('p', '', rv.length ? `${rv.length} adım listede kaldı. İlk denemede ve çözüme bakmadan yapınca çıkarlar.` : 'Zorlandığın bütün adımları yardımsız çözdün.'));
     } else {

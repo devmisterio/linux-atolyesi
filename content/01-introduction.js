@@ -20,7 +20,7 @@ LAB.addChapter({
             {t: "Daemon", why: "Daemon'lar kernel çalıştıktan sonra başlar."},
             {t: "Bootloader", ok: true, why: "GRUB gibi bir bootloader kernel'ı yükler ve yönetimi ona bırakır."},
             {t: "Graphics server", why: "Bu yalnızca ekrana çizim için gerekir, çok daha sonra başlar."} ] },
-          teach: '<p>Sistemi içten dışa dört katman gibi düşünebilirsin:</p><figure class="layers"><img src="images/katmanlar.jpg" alt="" width="1520" height="376"><ol><li><b>Hardware</b>CPU, RAM, disk</li><li><b>Kernel</b>Donanımı yönetir</li><li><b>Shell</b>Komutunu yorumlar</li><li><b>Utilities</b>ls, grep, ps gibi araçlar</li></ol></figure><p>Bunların yanında birkaç bileşen daha var:</p><dl><dt>Bootloader</dt><dd>Açılışta kernel\'ı belleğe yükler. Örnek: GRUB.</dd><dt>Daemon</dt><dd>Arka planda çalışan servis. Örnek: <code>sshd</code>, <code>cron</code>.</dd><dt>Graphics server</dt><dd>Grafik programların ekrana çizebilmesini sağlar. Örnek: X server.</dd></dl>',
+          teach: '<p>Sistemi içten dışa dört katman gibi düşünebilirsin:</p>' + LAB.fig('katmanlar', 1520, 376, { flow: true, labels: [['Hardware', 'CPU, RAM, disk'], ['Kernel', 'Donanımı yönetir'], ['Shell', 'Komutunu yorumlar'], ['Utilities', 'ls, grep, ps gibi araçlar']] }) + '<p>Bunların yanında birkaç bileşen daha var:</p><dl><dt>Bootloader</dt><dd>Açılışta kernel\'ı belleğe yükler. Örnek: GRUB.</dd><dt>Daemon</dt><dd>Arka planda çalışan servis. Örnek: <code>sshd</code>, <code>cron</code>.</dd><dt>Graphics server</dt><dd>Grafik programların ekrana çizebilmesini sağlar. Örnek: X server.</dd></dl>',
           question: 'Uzaktan bağlantı bekleyen sshd, kimse terminalde oturum açmamışken de çalışıyor. Bu ne tür bir bileşendir?',
           options: [
             { t: 'Bootloader', why: 'Bootloader yalnızca açılışta görev yapar, sonra yerini kernel\'a bırakır.' },
@@ -31,7 +31,7 @@ LAB.addChapter({
             {t: "Editörler root yetkisiyle açılır", why: "Yetkiyi editör vermez. /etc altındaki dosyalar için ayrıca sudo gerekir."},
             {t: "Servisler ayarlarını kernel'da saklar", why: "Servis ayarları kernel'da değil, dosyalarda durur."},
             {t: "Ayarlar düz metin dosyalarında durur", ok: true, why: "Metin olduğu için okumak, karşılaştırmak ve yedeklemek kolaydır."} ] },
-          teach: '<p>Linux, Unix\'ten gelen birkaç alışkanlığı sürdürür:</p><ul><li>Hemen her şey bir dosya gibi ele alınır, donanım aygıtları bile.</li><li>Her program küçüktür ve tek işi iyi yapar.</li><li>Programlar birbirine bağlanarak büyük işler yapar.</li><li>Ayarlar düz metin dosyalarında durur.</li></ul>',
+          teach: '<p>Linux, Unix\'ten gelen birkaç alışkanlığı sürdürür:</p><ul><li>Hemen her şey bir dosya gibi ele alınır, donanım aygıtları bile.</li><li>Her program küçüktür ve tek işi iyi yapar.</li><li>Programlar birbirine bağlanarak büyük işler yapar.</li><li>Ayarlar düz metin dosyalarında durur.</li></ul>' + LAB.fig('felsefe', 1520, 430, { flow: true, labels: [['1. program', 'Çıktı üretir'], ['2. program', 'Çıktıyı süzer'], ['Sonuç', 'Yalnızca aradığın']] }),
           question: '"ps aux | grep ssh" komutu bu alışkanlıklardan hangisini en iyi gösterir?',
           options: [
             { t: 'Küçük programları birbirine bağlamak', ok: true, why: 'ps process\'leri listeler, grep satır süzer. Pipe (|) birinin çıktısını ötekinin girdisi yapar.' },
@@ -42,7 +42,7 @@ LAB.addChapter({
             {t: "/var/log", ok: true, why: "Log'lar burada birikir. /var sürekli değişen veriler içindir."},
             {t: "/etc", why: "Burada servisin ayarları var, dün gece ne olduğu yazmaz."},
             {t: "/bin", why: "Burada komutlar durur."} ] },
-          teach: '<p>Windows\'taki gibi <code>C:</code>, <code>D:</code> yoktur. Tek bir ağaç vardır ve kökü <code>/</code> dizinidir. Diskler bu ağacın bir dalına bağlanır.</p><table><tr><td><code>/etc</code></td><td>Sistem ve servis ayarları</td></tr><tr><td><code>/home</code></td><td>Kullanıcıların ev dizinleri</td></tr><tr><td><code>/root</code></td><td>root kullanıcısının ev dizini</td></tr><tr><td><code>/var</code></td><td>Log gibi sürekli değişen veriler</td></tr><tr><td><code>/tmp</code></td><td>Geçici dosyalar, herkes yazabilir</td></tr><tr><td><code>/bin</code></td><td>Temel komutlar</td></tr><tr><td><code>/dev</code></td><td>Aygıt dosyaları</td></tr></table>',
+          teach: '<p>Windows\'taki gibi <code>C:</code>, <code>D:</code> yoktur. Tek bir ağaç vardır ve kökü <code>/</code> dizinidir. Diskler bu ağacın bir dalına bağlanır.</p>' + LAB.fig('dizinler', 1520, 371, { labels: [['/etc', 'Sistem ve servis ayarları'], ['/home', 'Kullanıcıların ev dizinleri'], ['/var', 'Log gibi sürekli değişen veriler'], ['/tmp', 'Geçici dosyalar, herkes yazabilir']] }) + '<table><tr><td><code>/root</code></td><td>root kullanıcısının ev dizini</td></tr><tr><td><code>/bin</code></td><td>Temel komutlar</td></tr><tr><td><code>/dev</code></td><td>Aygıt dosyaları</td></tr></table>',
           question: 'Bir web sunucusunun ayar dosyasını arıyorsun. İlk nereye bakarsın?',
           options: [
             { t: '/var/log', why: 'Burada servisin yazdığı log\'lar olur, ayarları değil.' },
@@ -53,7 +53,7 @@ LAB.addChapter({
             {t: "/home/ayse", why: "Bunun için cd ~ veya yalnızca cd yazardı."},
             {t: "Dosya sisteminin köküne", ok: true, why: "/ kullanıcıya göre değişmez, herkes için aynı kök dizindir."},
             {t: "/root", why: "/root, root kullanıcısının ev dizinidir ve ayse oraya giremez."} ] },
-          teach: '<p>İki kök kavramı sık karışır:</p><ul><li><code>/</code> bütün dosya sisteminin köküdür, "root directory" denir.</li><li><code>/root</code> ise root adlı kullanıcının ev dizinidir.</li></ul>',
+          teach: '<p>İki kök kavramı sık karışır:</p>' + LAB.fig('kokler', 1520, 548, { labels: [['/', 'Bütün dosya sisteminin kökü, "root directory" denir'], ['/root', 'root adlı kullanıcının ev dizini']] }),
           question: 'root kullanıcısı "cd ~" yazarsa nereye gider?',
           options: [
             { t: '/', why: 'Bu dosya sisteminin kökü. ~ ise her zaman o anki kullanıcının ev dizinidir.' },
@@ -90,7 +90,7 @@ LAB.addChapter({
             {t: "Paket yöneticisi", why: "Kali apt, Fedora dnf kullanır."},
             {t: "Varsayılan ayarlar", why: "Her distro kendi varsayılanlarını seçer."},
             {t: "Linux kernel'ı", ok: true, why: "Sürümü farklı olabilir ama ikisi de Linux kernel'ı üzerine kuruludur."} ] },
-          teach: '<p><b>Distribution</b> (distro), Linux kernel\'ını araçlar, paket yöneticisi ve varsayılan ayarlarla birleştiren hazır bir işletim sistemidir.</p><p>Ubuntu, Debian, Fedora ve Kali farklı distro\'lardır ama hepsinin altında Linux kernel\'ı çalışır.</p>',
+          teach: '<p><b>Distribution</b> (distro), Linux kernel\'ını araçlar, paket yöneticisi ve varsayılan ayarlarla birleştiren hazır bir işletim sistemidir.</p><p>Ubuntu, Debian, Fedora ve Kali farklı distro\'lardır ama hepsinin altında Linux kernel\'ı çalışır: kasa farklı, çekirdek aynı.</p>' + LAB.fig('distrolar', 1520, 408, { gears: [[187, 246, 87], [573, 257, 87], [940, 215, 87], [1313, 248, 87]], labels: [['Debian', 'Kararlı'], ['Ubuntu', 'Genel amaçlı'], ['Fedora', 'Yeni sürümler'], ['Kali', 'Güvenlik testi']] }),
           question: 'Ubuntu\'da öğrendiğin ls, cd ve cat, Fedora\'da da çalışır mı?',
           options: [
             { t: 'Hayır, her distro\'nun kendi komutları var', why: 'Paket yöneticisi gibi araçlar değişir, ama temel komutlar ortaktır.' },
@@ -112,7 +112,7 @@ LAB.addChapter({
             {t: "Hayır, ikisi de Debian tabanlı ve apt kullanır", ok: true, why: "Ortak köken burada işe yarar: aynı araç, aynı .deb biçimi."},
             {t: "Evet, Kali dnf kullanır", why: "dnf Fedora ve Red Hat ailesindedir."},
             {t: "Evet, Kali'de paket yöneticisi yoktur", why: "Vardır: apt."} ] },
-          teach: '<p>Distro\'lar birbirinden türer. Ubuntu, Kali ve Parrot <b>Debian</b> tabanlıdır. Bu yüzden <code>.deb</code> paketleri ve <code>apt</code> hepsinde tanıdık gelir.</p><p>Debian kararlılığıyla bilinir: paketler uzun süre test edilir, bu yüzden en yeni sürümler geç gelebilir.</p>',
+          teach: '<p>Distro\'lar birbirinden türer. Ubuntu, Kali ve Parrot <b>Debian</b> tabanlıdır. Bu yüzden <code>.deb</code> paketleri ve <code>apt</code> hepsinde tanıdık gelir.</p><div class="family"><b>Debian</b><ul><li>Ubuntu</li><li>Kali</li><li>Parrot</li></ul></div><p>Debian kararlılığıyla bilinir: paketler uzun süre test edilir, bu yüzden en yeni sürümler geç gelebilir.</p>',
           question: 'Yıllarca sorunsuz çalışması gereken bir sunucu kuruyorsun. Debian\'ın yaklaşımı neden uygun?',
           options: [
             { t: 'Her programın en yeni sürümünü ilk gün verir', why: 'Bu rolling release distro\'lara benzer, örneğin Arch. Debian stable bunun tersini yapar.' },
@@ -123,7 +123,7 @@ LAB.addChapter({
             {t: "LTS her zaman daha hızlıdır", why: "LTS hızla değil, destek süresiyle ilgilidir."},
             {t: "LTS'de açık bulunmaz", why: "Bulunur, ama uzun süre düzeltmesi gelir."},
             {t: "Sık sık sürüm yükseltmeden güvenlik düzeltmesi alırsın", ok: true, why: "Her sürüm yükseltmesi kesinti ve risk demektir. LTS bunu seyrekleştirir."} ] },
-          teach: '<p>Bazı sürümlerde <b>LTS</b> (Long Term Support) etiketi görürsün. Bu sürümler normalden uzun süre güvenlik güncellemesi alır. Ubuntu LTS\'te standart destek beş yıldır.</p>',
+          teach: '<p>Bazı sürümlerde <b>LTS</b> (Long Term Support) etiketi görürsün. Bu sürümler normalden uzun süre güvenlik güncellemesi alır. Ubuntu LTS\'te standart destek beş yıldır.</p><dl class="bars"><dt>Ara sürüm</dt><dd style="--p:15%"><i></i>9 ay</dd><dt>LTS</dt><dd style="--p:100%"><i></i>5 yıl</dd></dl>',
           question: 'Destek süresi bitmiş bir sunucu buldun. En önemli risk hangisi?',
           options: [
             { t: 'Yeni bulunan açıklar için düzeltme gelmez', ok: true, why: 'Açık herkesçe bilinir hale gelir ama sistem korunmasız kalır. İncelemelerde işletim sistemi sürümüne bu yüzden bakılır.' },
@@ -157,7 +157,7 @@ LAB.addChapter({
             {t: "Hiçbir şey", ok: true, why: "Görünüm terminalin işi. Shell aynı komutları aynı şekilde çalıştırır."},
             {t: "Komutların çıktısı", why: "Çıktının içeriği aynı kalır, yalnızca başka bir yazı tipiyle görünür."},
             {t: "Varsayılan shell", why: "Varsayılan shell kullanıcı ayarıdır, pencere ayarı değil."} ] },
-          teach: '<p><b>Shell</b>, yazdığın metni okuyup çalıştıran programdır. <b>Terminal</b> (terminal emulator) ise shell\'i içinde gördüğün penceredir.</p><p>Terminal tuşlarını shell\'e iletir, shell\'in cevabını ekrana yazar.</p>',
+          teach: '<p><b>Shell</b>, yazdığın metni okuyup çalıştıran programdır. <b>Terminal</b> (terminal emulator) ise shell\'i içinde gördüğün penceredir.</p><p>Terminal tuşlarını shell\'e iletir, shell\'in cevabını ekrana yazar.</p>' + LAB.fig('terminal', 1520, 394, { flow: true, blinks: [[160, 102, 26, 36]], labels: [['Terminal', 'Tuşları iletir, cevabı gösterir'], ['Shell', 'Yazdığını yorumlar'], ['Kernel', 'Programı çalıştırır']] }),
           question: '"command not found" mesajını kim üretir?',
           options: [
             { t: 'Terminal penceresi', why: 'Terminal yalnızca metni gösterir. Komutun ne olduğunu bilmez.' },
@@ -179,7 +179,7 @@ LAB.addChapter({
             {t: "Önce grafik arayüz kurmak gerekir", why: "Gerekmez, hatta sunucularda çoğu zaman özellikle kurulmaz."},
             {t: "Yalnızca sunucunun başına giderek", why: "Uzaktan erişim varken buna gerek yok."},
             {t: "SSH ile bağlanıp shell kullanarak", ok: true, why: "SSH sana uzaktaki makinede bir shell açar. Bunun için ekran gerekmez."} ] },
-          teach: '<p>Grafik arayüz varken neden shell? Çünkü bir komut:</p><ul><li>tekrar çalıştırılabilir ve script\'e yazılabilir,</li><li>başka komutlara bağlanabilir,</li><li>SSH üzerinden, ekranı olmayan bir sunucuda da çalışır.</li></ul>',
+          teach: '<p>Grafik arayüz varken neden shell? Çünkü bir komut:</p><ul><li>tekrar çalıştırılabilir ve script\'e yazılabilir,</li><li>başka komutlara bağlanabilir,</li><li>SSH üzerinden, ekranı olmayan bir sunucuda da çalışır.</li></ul>' + LAB.fig('neden-shell', 1520, 383, { flow: true }),
           question: '200 sunucunun kernel sürümünü öğrenmen gerekiyor. Shell burada ne kazandırır?',
           options: [
             { t: 'Komut daha güzel görünür', why: 'Görünüm burada bir işe yaramaz. Sorun aynı işi 200 kez yapmak.' },
@@ -190,7 +190,7 @@ LAB.addChapter({
             {t: "Terminali bölmelere ayırır", ok: true, why: "Her bölmede ayrı bir shell çalışır, ikisini yan yana görürsün."},
             {t: "Bağlantıyı hızlandırır", why: "tmux ağ hızını değiştirmez."},
             {t: "Log'ları otomatik yorumlar", why: "tmux yalnızca oturum ve pencereleri yönetir."} ] },
-          teach: '<p><b>tmux</b> gibi terminal multiplexer\'lar tek terminalde birden çok pencere ve bölme açar. Oturumdan ayrılıp (detach) sonra geri dönebilirsin (attach).</p>',
+          teach: '<p><b>tmux</b> gibi terminal multiplexer\'lar tek terminalde birden çok pencere ve bölme açar. Oturumdan ayrılıp (detach) sonra geri dönebilirsin (attach).</p>' + LAB.fig('tmux', 1520, 423, { gears: [[1141, 260, 38]], blinks: [[964, 100, 24, 34], [1088, 100, 24, 34], [1212, 100, 24, 34]], labels: [['Senin bilgisayarın', 'Bağlantı kopabilir'], ['Sunucu', 'tmux oturumu burada çalışır']] }),
           question: 'SSH ile uzun bir işlem başlattın ve bağlantın koptu. İşlem tmux içindeyse ne olur?',
           options: [
             { t: 'İşlem bağlantıyla birlikte durur', why: 'tmux dışında başlatsaydın büyük olasılıkla böyle olurdu.' },
