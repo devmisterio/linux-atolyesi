@@ -362,6 +362,7 @@
       },
       {
         id: 'getting-help', title: 'Yardım Almak', kind: 'interactive',
+        end: LAB.fig('yardim-son', 1520, 550, { labels: [['apropos', 'Adını bilmediğin komutu bulur', 204], ['--help', 'Seçenekleri kısaca hatırlatır', 545], ['man', 'Bütün ayrıntıyı anlatır', 922], ['explain<wbr>shell', 'Uzun komutu parçalara ayırır', 1314]] }),
         steps: [
           { id: 'hel-ls', banner: 'images/ls.jpg',
             alt: { task: '/var dizinine geçmeden, içinde neler olduğunu listele.', hint: 'ls ve ardından dizinin yolu.', solution: 'ls /var',

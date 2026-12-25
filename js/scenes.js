@@ -727,6 +727,55 @@
       return windows + board + cmds + clock + lamp;
     }),
 
+    // Ders sonu, Yardım Almak: tek iş dört araçtan geçer. Kart kutusu ls'i bulur, yazıcı kısa özeti basar, kitap ayrıntıyı açar, ekran komutu parçalar.
+    'yardim-son': scene('yardim-son', 1520, 550, k => {
+      const { rect, disc } = k, DARK = '#24242a', PAPER = '#f5efdd', GREY = '#b9b09c', END = 9.4, [A, B, C, D] = [.4, 2.7, 4.8, 7];
+      const on = (from, body, to = END) => k.show([[from, to]], body), fill = (c, body) => `<g fill="${c}">${body}</g>`;
+      const text = (x, y, size, c, t, more = '') => label(x, y, size, c, t, `font-weight="700" ${more}`), mid = 'text-anchor="middle"';
+      const o = v => `opacity:${v}`, ty = y => `transform:translateY(${y}px);animation-timing-function:ease-in-out`;
+      const lit = (shape, d, t, c = '#fff6c4') => k.lit(d, shape, { n: EVER, t, c, o: .9 });
+
+      // Kart kutusu: kelime yazılır, eşleşen kartlar yükselir, aranan komut işaretlenir
+      const card = (x, w, top, up, name, from, hit) => k.loop([[0, ty(0)], [from, ty(0)], [from + .35, ty(-up)], [END, ty(-up)], [END + .4, ty(0)], [CYCLE, ty(0)]],
+        `<rect x="${x}" y="${top}" width="${w}" height="${335 - top}" rx="5" fill="${PAPER}" stroke="${DARK}" stroke-width="2.200"/>` + (hit ? on(hit, `<rect x="${x + 2}" y="${top + 2}" width="${w - 4}" height="60" rx="4" fill="${YEL}"/>`) : '') + on(from, text(204, top + 26, 25, DARK, name, mid), END + .3));
+      const WORD = 'directory', KEY = .1, typed = A + WORD.length * KEY, caret = x => fill('#8a7a3c', rect(x, 297, 12, 26));
+      const box = card(110, 188.5, 232.5, 71, 'find', typed + .15) + card(102, 204, 248, 49, 'ls', typed + .3, typed + 1) + card(95.5, 218, 264, 27, 'pwd', typed + .45) +
+        k.cut(rect(85.5, 279, 237, 61, 0, 5)) + [...WORD].map((ch, i) => on(A + i * KEY, label(130 + i * 16.2, 319, 27, DARK, ch))).join('') +
+        k.show([[0, A], [END + .2, CYCLE]], caret(130)) + k.show([0, 1, 2].map(i => [typed + i * .6, typed + .3 + i * .6]), caret(280)) +
+        text(203.5, 402, 14.5, DARK, 'apropos', mid);
+
+      // Yazıcı: kâğıt yuvadan satır satır çıkar
+      const sheet = '<path d="M479 88H621.500C611 118 613 150 616 180C619 210 618.500 240 618.500 264.500H473C473 240 475 210 473 180C469 150 471 118 479 88Z"/>';
+      const bar = (x, y, w, c = GREY) => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2.500" fill="${c}"/>`;
+      const opts = [['-a', 62], ['-h', 74], ['-l', 66], ['-r', 54], ['-t', 70]];
+      const slip = k.cut(sheet) + text(545, 117, 18, DARK, 'ls --help', mid) + opts.map(([t, w], i) => { const y = 145 + i * 24, hit = i === 1 || i === 2;
+        return (hit ? on(B + 1.7, `<rect x="483" y="${y - 16}" width="126" height="21" rx="3" fill="${YEL}"/>`) : '') + text(488, y, 18, DARK, t) + bar(522, y - 8, w, hit ? '#6f6a5c' : GREY); }).join('');
+      const feed = [[0, 166], [B, 166]]; for (let i = 0; i < 6; i++) { const t = B + .1 + i * .26, y = 166 - (i + 1) * 166 / 6; feed.push([t + .16, y], [t + .26, y]); }
+      const hole = fill('#28292d', rect(466, 84, 160, 133, 0, 0)) + fill('#dcdad0', rect(469, 217, 153, 41, 0, 0)) + fill(DARK, rect(462, 215, 164, 2.4, 0, 0) + rect(466, 246, 158, 2.4, 0, 0)) + fill('#74736d', rect(469, 248.4, 153, 16, 0, 0));
+      const printer = hole + `<g clip-path="${k.clip(rect(460, 40, 170, 224, 0, 0))}">` + k.loop([[0, o(0)], [.1, o(1)], [END, o(1)], [END + .4, o(0)], [CYCLE, o(0)]], k.loop([...feed, [END, 0], [END + .4, -26], [CYCLE, -26]].map(([t, y]) => [t, `transform:translateY(${y.toFixed(1)}px)`]), slip)) + '</g>' +
+        lit(disc(569.7, 381.5, 6), 0, 2.5) + k.show([[B, B + .3], [B + .5, B + .8], [B + 1, B + 1.3]], fill(ICE, disc(597.8, 381.5, 6.5) + rect(630, 371, 23, 23, 0, 2)));
+
+      // Kitap: yapraklar döner, bölümler sırayla belirir
+      const X = 922, turn = v => `transform-origin:${X}px 270px;transform:scaleX(${v})`;
+      const leaf = t => k.show([[t, t + .4]], k.loop([[0, turn(1)], [t, turn(1)], [t + .4, turn(-1)], [CYCLE, turn(-1)]], `<path style="fill:${PAPER}" stroke="${DARK}" stroke-width="2.200" d="M922 171C935 162 955 156 975 156C1010 156 1045 168 1078 166.500V386.500C1045 387 1010 377 975 377C955 377 935 385 922 396Z"/>`));
+      const T = C + .95, part = (x, y, t, widths, at, hit) => (hit ? on(T + 1.05, `<rect x="${x - 5}" y="${y - 17}" width="42" height="22" rx="3" fill="${YEL}"/>`) : '') + on(at, text(x, y, 17, DARK, t) + widths.map((w, i) => bar(x + 8, y + 9 + i * 11, w)).join(''));
+      const book = part(776, 194, 'NAME', [96], T) + part(776, 240, 'SYNOPSIS', [104], T + .15) + part(776, 286, 'DESCRIPTION', [108, 96, 104, 70], T + .3) +
+        part(966, 196, '-a', [88, 60], T + .45) + part(966, 246, '-h', [92, 74], T + .6, true) + part(966, 296, '-l', [84], T + .75, true) + part(966, 336, '-r', [90, 52], T + .9) +
+        [0, .25, .5].map(d => leaf(C + d)).join('') + k.cut('<path d="M935 158H946C944 190 954 230 953 270C951 320 950 360 960 438H944C940 400 938 360 939 310C943 260 939 215 932 180Z"/>');
+
+      // Ekran: komut yazılır, her parçası kendi rengiyle açıklanır
+      const parts = [['ls', 0, YEL, 'listeler'], ['-l', 3, ICE, 'ayrıntılı'], ['-h', 6, '#f0b48c', 'okunur boyut']], CMD = 'ls -l -h', SX = 1314 - CMD.length * 8.1;
+      const screen = text(1314, 200, 14, '#8d9699', 'explainshell.com', mid) + k.show([[0, D], [END + .1, CYCLE]], fill(YEL, `<rect x="${SX}" y="212" width="13" height="26"/>`)) +
+        [...CMD].map((ch, i) => ch === ' ' ? '' : on(D + i * .09, label(SX + i * 16.2, 234, 27, '#efe9d8', ch))).join('') +
+        parts.map(([t, col, c, why], i) => { const at = D + .95 + i * .35, y = 274 + i * 28;
+          return on(at, label(SX + col * 16.2, 234, 27, c, t) + `<rect x="${SX + col * 16.2}" y="241" width="32" height="3" fill="${c}"/>` + text(1217, y, 18, c, t) + label(1251, y, 18, '#efe9d8', why)); }).join('') +
+        lit(disc(1301.5, 377.5, 6), .6, 2.5) + k.lit(0, disc(1327.5, 377.5, 6), { n: EVER, t: 1.25, c: ICE, o: .9 });
+
+      // Tezgâhın kenarındaki çizgi sıradaki aracı gösterir
+      const mark = [[A - .3, B, 52, 304], [B, C, 406, 277], [C, D, 737, 372], [D, END, 1159, 312]].map(([from, to, x, w]) => k.show([[from, to]], fill(YEL, rect(x, 508, w, 5, 0, 2)))).join('');
+      return box + printer + book + screen + mark;
+    }),
+
     // Ders sonu, Linux Dağıtımları: dört distro'da da uname yazılır. İstekler aynı kernel'a gider, hepsine aynı cevap döner.
     'dagitimlar-son': scene('dagitimlar-son', 1520, 390, k => {
       const { rect, disc } = k, END = 9.3;
