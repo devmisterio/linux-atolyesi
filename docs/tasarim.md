@@ -69,6 +69,7 @@ Quiz adımı: `{ id, teach, question, options: [{ t: 'Şık', ok: true, why: 'A�
 - **Simge:** Büyük görsel gerekmeyen yerde `LAB.icon('sunucu')` gibi küçük bir simge yeter. Simgeler `js/scenes.js` sonundadır.
 - **Alternatif soru:** adıma `alt: { question, options }` eklenir. Terminal adımının alternatifi başka bir görev de olabilir: `alt: { task, hint, solution, why, check }`. Tekrarda önce bu gelir, sonraki tekrarlarda asıl soruyla dönüşümlü sorulur. Tekrarda anlatım kapalı gelir.
 - **Çıktı okuma:** quiz adımına veya alternatife `output: '...'` eklenir, sorunun üstünde komut çıktısı olarak görünür.
+- **Terminal görünümlü şıklar:** şıkların hepsi prompt ise adıma `terminal: true` eklenir. Şıklar terminal satırı gibi görünür.
 - **Eşleştirme:** `{ id, question, pairs: [['sol', 'sağ']], why }` Sürükle bırak ile çözülür.
 - **Sıralama:** `{ id, question, order: ['ilk', 'ikinci'], orderHint: 'Yanlışta gösterilir', why }` Sürükle bırak ile çözülür.
 - **Pekiştirme:** ders sonundaki anlatımsız adımlara `practice: true` eklenir. Terminal görevi theory dersinde de kullanılabilir.

@@ -13,6 +13,33 @@
       a[0] === '/' ? `${a} diye bir dizin yok. Yazımı kontrol et.` : `"${a}" / ile başlamadığı için ${c.shell.cwd} içinde arandı. Tam yol için başına / koy.`;
     return `Şu an ${c.shell.cwd} dizinindesin.`;
   };
+  // Home dizinine dönerken yapılan hataya göre ipucu
+  const homeHint = c => {
+    const l = c.line.trim();
+    if (/^cd\s+["']~/.test(l)) return 'Tırnak içindeki ~ genişletilmez. Tırnakları kaldır.';
+    if (/^cd\s+\/?home\/?$/.test(l)) return 'Seninki /home dizininin altında: /home/ogrenci. Ama bunu yazmadan da dönebilirsin.';
+    if (/^cd\s+ogrenci\/?$/.test(l)) return `Bu ad ${c.shell.cwd} içinde arandı. Home dizinine dönmek için ad yazman gerekmez.`;
+    if (/^~\/?$/.test(l)) return 'Yalnızca yolu yazdın. O dizine geçmek için başına cd koy.';
+    if (/^pwd$/.test(l)) return 'pwd yalnızca nerede olduğunu yazar. Dizin değiştirmek için cd kullan.';
+    if (/^cd\s+\.\./.test(l)) return `Üst dizine çıktın, şu an ${c.shell.cwd} dizinindesin. Home dizinine tek adımda dönebilirsin.`;
+    return cdHint(c);
+  };
+  // Tek dosyayı sudo ile okurken yapılan hataya göre ipucu
+  const sudoHint = c => {
+    const l = c.line.trim();
+    if (c.shell.user === 'root') return 'root shell açtın. exit ile çık ve aynı işi tek komutla yap.';
+    if (/^sudo\s+cd\b/.test(l)) return 'cd ayrı bir program değil, sudo onu çalıştıramaz. Dizine girmen gerekmez, cat dosyanın yolunu alır.';
+    if (/^cd\b/.test(l)) return 'Dizine girmen gerekmez. cat dosyanın tam yolunu alır.';
+    if (/^(sudo\s+)?\/root\/not\.txt$/.test(l)) return 'Bu bir metin dosyası, program değil. Okumak için yolun önüne cat koy.';
+    if (/^sudo\w+/.test(l)) return 'sudo ile komutun arasına boşluk koy.';
+    if (/^cat\s+sudo\b/.test(l)) return 'Sıra ters: sudo en başa gelir, ardından çalıştıracağı komut.';
+    if (/^su\b/.test(l)) return 'su root\'un parolasını ister. sudo senin yetkinle çalışır.';
+    if (/^sudo\s+ls\b/.test(l) && !c.err) return 'Dosyanın adını gördün. İçini okuyan komut cat.';
+    if (c.err.includes('Simülasyon') && /not\.txt/.test(l)) return 'Bu komut simülasyonda yok. Dosyayı cat ile oku.';
+    if (c.err.includes('Permission denied')) return 'Yetkin yetmedi. Aynı komutu root olarak çalıştır.';
+    if (c.err.includes('No such file')) return /~/.test(l) ? '~ burada senin home dizinin. Shell onu sudo çalışmadan önce açar.' : /[A-Z]/.test(l) ? 'Linux büyük ve küçük harfi ayırır. Yol /root/not.txt.' : 'Dosyanın tam yolunu yaz: /root/not.txt';
+    if (c.err.includes('Is a directory')) return 'Bu bir dizin. Yolun sonuna dosyanın adını ekle.';
+  };
   // PS1'e değer verirken yapılan hataya göre ipucu
   const ps1Hint = c => {
     const l = c.line.trim();
@@ -190,21 +217,21 @@
             why: 'ssh svc-web@10.10.20.7 satırı, bu ağda ikinci bir sunucu olduğunu söylüyor. Geçmiş silinebilir ya da kapatılabilir, bu yüzden tek kanıt sayılmaz.',
             check: c => c.shows('svc-web@10.10.20.7') && c.used('history', 'cat', 'grep', 'tail', 'head'),
             wrong: histHint },
-          { id: 'pra-danger', practice: true, question: 'Üç terminalin açık. Hangisinde dosya silmeden önce iki kez düşünürsün?',
+          { id: 'pra-danger', practice: true, terminal: true, question: 'Üç terminalin açık. Yanlış yazılan bir silme komutu en büyük zararı hangisinde verir?',
             options: [
-              { t: 'ogrenci@test:/tmp$', why: 'Normal kullanıcı, test makinesi ve geçici dizin: riski en düşük olan bu.' },
-              { t: 'root@prod-db:/var/lib#', ok: true, why: 'root yetkisi, adı üretim ortamını düşündüren bir makine ve servis verilerinin durduğu bir dizin. Üçü de prompt\'ta yazıyor.' },
-              { t: 'ogrenci@prod-db:~$', why: 'Makine önemli görünüyor ama normal kullanıcısın ve kendi home dizinindesin.' }] },
-          { id: 'pra-home', practice: true, setup: ['cd /var/log'], task: '/var/log dizinindesin. Home dizinine en kısa yoldan dön.',
+              { t: 'ogrenci@test:/tmp$', why: 'Normal kullanıcı, adına göre test makinesi ve geçici dizin. Üçünün en az risklisi bu.' },
+              { t: 'root@prod-db:/var/lib#', ok: true, why: '# root olduğunu gösterir: dosya izinleri seni durdurmaz. prod adı üretim makinesini düşündürür, /var/lib ise servislerin verisini tutar.' },
+              { t: 'ogrenci@prod-db:~$', why: 'Makine önemli görünüyor ama normal kullanıcısın. Zarar çoğunlukla kendi dosyalarınla sınırlı kalır.' }] },
+          { id: 'pra-home', practice: true, setup: ['cd /var/log'], task: '/var/log dizinindesin. Home dizinine en kısa komutla dön.',
             hint: 'cd komutuna yol vermezsen ne olur?', solution: 'cd',
-            why: 'cd tek başına home dizinine götürür, cd ~ da aynısını yapar. Bir önceki dizine dönmek için cd - kullanılır.',
+            why: 'En kısası yalnızca cd. cd ~ aynı işi yapar. cd - ise her zaman home dizinine değil, bir önceki dizine döner.',
             check: c => c.used('cd') && c.shell.cwd === c.shell.vars.HOME,
-            wrong: c => c.used('cd') && `Şu an ${c.shell.cwd} dizinindesin. Prompt ~ göstermeli.` },
-          { id: 'pra-sudocat', practice: true, setup: ['cd'], task: '/root/not.txt dosyasını oku. root shell açmadan, tek komutla yap.',
+            wrong: homeHint },
+          { id: 'pra-sudocat', practice: true, setup: ['cd'], task: '/root/not.txt dosyasını root shell açmadan, tek komutla oku.',
             hint: 'Önce cat ile dene ve hatayı oku. Sonra aynı komutun başına bir kelime ekle.', solution: 'sudo cat /root/not.txt',
-            why: 'Yalnızca cat root olarak çalıştı, prompt $ olarak kaldı. Tek iş için root shell açmaktan güvenlidir.',
+            why: 'Yalnızca cat root olarak çalıştı, prompt $ olarak kaldı. sudo\'yu unuttuğunda sudo !! son komutu root olarak yineler.',
             check: c => c.used('sudo') && c.shell.user !== 'root' && c.shows('altında değil'),
-            wrong: c => c.shell.user === 'root' ? 'root shell açtın. exit ile çık ve aynı işi tek komutla yap.' : c.err.includes('Permission denied') && 'Yetkin yetmedi. Aynı komutu root olarak çalıştır.' }
+            wrong: sudoHint }
         ]
       },
       {

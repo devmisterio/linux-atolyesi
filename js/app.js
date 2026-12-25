@@ -272,7 +272,7 @@
 
   function renderQuiz(card, st) {
     showOut(card, st); card.append(el('p', 'ask', st.question));
-    const list = el('div', 'opts'), order = shuffle(st.options);
+    const list = el('div', 'opts' + (st.terminal ? ' term' : '')), order = shuffle(st.options);
     order.forEach(o => {
       const b = btn(o.t, 'opt', () => {
         if (solved) return;

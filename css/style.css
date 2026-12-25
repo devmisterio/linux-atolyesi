@@ -103,6 +103,8 @@ code, kbd { background: var(--raise); padding: 1px 5px; }
 .hint { margin: 0 0 10px; color: var(--ink); }
 .opts { display: grid; gap: 8px; }
 .opt { padding: 9px 14px; text-align: left; }
+.term .opt { font-family: var(--mono); font-size: .95em; overflow-wrap: anywhere; } .term .opt:not(.good, .bad) { background: var(--term); }
+.term .opt::after { content: "" / ""; display: inline-block; width: .55em; height: 1.1em; margin-left: .6em; vertical-align: -.2em; background: currentColor; opacity: .45; }
 .match { display: grid; grid-template-columns: minmax(110px, .5fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .key[aria-pressed=true] { border-color: var(--yellow); color: var(--strong); }
 .opt b { color: var(--good); font-weight: 600; }

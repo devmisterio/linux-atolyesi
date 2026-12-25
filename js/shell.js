@@ -205,6 +205,23 @@
       } finally { this.history = history; this.nested = Math.max(0, this.nested - 1); }
       return r;
     }
+    // bash -c ve su -c: komutu ayrı bir shell'de çalıştırır, oturum açık kalmaz
+    sub(user, cwd, line) {
+      const history = this.history, depth = this.sessions.length; this.history = []; this.login(user, cwd);
+      try { const { out, err, code, ran } = this.run(line); return { out, err, code, ran }; } finally { this.sessions.length = depth; this.history = history; }
+    }
+    // !! son komutun yerine geçer; tek tırnak içinde ve \ ile kaçırılınca olduğu gibi kalır
+    bang(line) {
+      let q = false, out = '';
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === "'") q = !q;
+        if (!q && line[i] === '\\') { out += line[i] + (line[++i] || ''); continue; }
+        if (q || !line.startsWith('!!', i)) { out += line[i]; continue; }
+        const last = this.past().pop(); if (!last) throw new ShellError('bash: !!: event not found');
+        out += last; i++;
+      }
+      return out;
+    }
     disconnect() { Object.assign(this, this.outer); }
     account(name) { return this.m.accounts.get(name); }
     groups(user = this.user) { const a = this.account(user); return user === this.m.user.name ? this.m.user.groups : [[a.gid, a.gid === 65534 ? 'nogroup' : user]]; }
@@ -263,6 +280,8 @@
     expand(raw, split) {
       let out = '', q = null, quoted = false, glob = false;
       if (raw === '~' || raw.startsWith('~/')) { out = this.s.home; raw = raw.slice(1); }
+      const who = /^~([a-z_][\w-]*)(?=\/|$)/.exec(raw), acc = who && this.account(who[1]);
+      if (acc) { out = acc.home; raw = raw.slice(who[0].length); }
       for (let i = 0; i < raw.length; i++) {
         const c = raw[i];
         if (q === "'") { if (c === "'") q = null; else out += c; continue; }
@@ -301,6 +320,8 @@
       const res = { line, out: '', err: '', chunks: [], code: 0, ran: [], clear: false, pager: null };
       const emit = (kind, t) => { if (t) { res[kind] += t; res.chunks.push([kind, t]); } };
       if (!line.trim()) return res;
+      try { const full = this.bang(line); if (full !== line) { res.line = line = full; res.chunks.push(['out', full + '\n']); } }
+      catch (e) { if (!(e instanceof ShellError)) throw e; emit('err', e.message + '\n'); res.code = this.code = 1; return res; }
       this.history.push(line);
       try {
         const toks = lex(line); let i = 0, skip = false;
@@ -389,6 +410,7 @@
         if (!(e instanceof ShellError)) throw e;
         r = { out: '', err: e.message + '\n', code: e.code || 1 };
       }
+      if (r.ran) { res.ran.push(...r.ran); delete r.ran; }
       res.ran.push({ name, args, ...r });
       return r;
     }
@@ -665,28 +687,36 @@
       if (!acc) throw new ShellError(`sudo: unknown user ${user}`);
       if (mode && !/bash$/.test(acc.shell)) throw new ShellError('This account is currently not available.');
       if (!cmd.length) { sh.login(user, mode === 'i' ? undefined : sh.cwd); return; }
-      if (cmd[0] === 'su' && user === 'root') { sh.login('root', cmd[1] ? undefined : sh.cwd); return; }
-      if (cmd[0] === 'bash') { sh.login(user, sh.cwd); return; }
+      if (cmd[0] === 'bash' && cmd.length === 1) { sh.login(user, sh.cwd); return; }
+      if (cmd[0] === 'su' && user === 'root' && !cmd.includes('-c')) { sh.login('root', cmd[1] ? undefined : sh.cwd); return; }
       if (['ssh', 'sudo'].includes(cmd[0])) throw new ShellError(`Simülasyon: ${cmd[0]} komutunu sudo olmadan çalıştır.`);
       if (['cd', 'exit', 'logout', 'export', 'history', 'help', 'source', '.'].includes(cmd[0])) throw new ShellError(`sudo: ${cmd[0]}: command not found`);
       sh.login(user, mode === 'i' ? undefined : sh.cwd);
       const depth = sh.sessions.length;
       try {
         const r = sh.exec(cmd, ctx.stdin, ctx.tty, ctx.res);
+        if (cmd[0].includes('/') && r.code >= 126 && !r.err.includes('Simülasyon')) return { out: '', err: `sudo: ${cmd[0]}: command not found\n`, code: 1 };
         if (r.code === 127 && r.err.startsWith('bash: ')) { r.err = r.err.replace('bash', 'sudo'); r.code = 1; }
         return r;
       } finally { sh.sessions.splice(depth - 1, 1); }
     },
     su(sh, args) {
+      const ci = args.indexOf('-c'), line = ci < 0 ? null : args[ci + 1];
+      if (ci >= 0) { if (!line) throw new ShellError("su: option requires an argument -- 'c'"); args = args.filter((a, i) => i !== ci && i !== ci + 1); }
       const u = args.filter(a => a !== '-')[0] || 'root';
       if (sh.m.others.some(x => x.name === u)) throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: bu hesaba geçilemiyor.)');
       if (u !== 'root' && u !== sh.m.user.name) throw new ShellError(`su: user ${u} does not exist or the user entry does not contain all the required fields`);
       if (sh.user !== 'root') throw new ShellError('Password: \nsu: Authentication failure\n(Simülasyon: su hedef kullanıcının parolasını ister. sudo -i ise kendi yetkinle çalışır.)');
+      if (line) return sh.sub(u, args.includes('-') ? undefined : sh.cwd, line);
       sh.login(u, args.includes('-') ? undefined : sh.cwd);
     },
     // Yeni shell yalnızca export edilmiş değişkenleri devralır, gerisini ~/.bashrc kurar
     bash(sh, args) {
-      if (args.length) throw new ShellError('Simülasyon: bash burada yalnızca yeni bir etkileşimli shell açar, tek başına yaz.');
+      if (args[0] === '-c') {
+        if (!args[1]) throw Object.assign(new ShellError('bash: -c: option requires an argument'), { code: 2 });
+        return sh.sub(sh.user, sh.cwd, args[1]);
+      }
+      if (args.length) throw new ShellError('Simülasyon: bash burada yalnızca -c seçeneğini tanır ya da tek başına yazılınca yeni bir shell açar.');
       const old = sh.s; sh.login(sh.user, sh.cwd);
       old.exported.forEach(k => { if (k in old.vars) sh.vars[k] = old.vars[k]; sh.s.exported.add(k); });
       sh.s.home = old.home;
