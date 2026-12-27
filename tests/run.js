@@ -122,7 +122,7 @@ for (const l of lessons) {
     const tryIt = (s, line) => !!st.check(LAB.context(s, s.run(line)));
     t(st.id + ' alanlar', () => ['task', 'hint', 'solution', 'why'].forEach(k => assert(st[k], k)));
     t(st.id + ' çözüm tek başına geçer', () => assert(tryIt(start(st), st.solution)));
-    t(st.id + ' çözüm sırayla geçer', () => { if (st.clean) seq = start(st); else if (!seq || seq.machineId !== (st.machine || 'atolye')) seq = new Shell(st.machine); assert(tryIt(seq, st.solution)); });
+    t(st.id + ' çözüm sırayla geçer', () => { if (st.clean || st.practice && st.setup) seq = start(st); else if (!seq || seq.machineId !== (st.machine || 'atolye')) seq = new Shell(st.machine); assert(tryIt(seq, st.solution)); });
     for (const w of ['help', 'yokboyle', 'echo merhaba', 'echo ' + st.solution.replace(/[&|;$]/g, '')])
       t(st.id + ' "' + w + '" geçmez', () => assert(!tryIt(start(st), w)));
     if (st.wrong) t(st.id + ' wrong çökmez', () => ['ls', 'who', 'ps', 'ss', 'uname', 'cd /', 'man id', 'PS1=x'].forEach(w => { const s = start(st); st.wrong(LAB.context(s, s.run(w))); }));
@@ -131,7 +131,7 @@ for (const l of lessons) {
 /* Farklı doğru çözümler ve sık hatalar */
 const step = id => lessons.flatMap(l => l.steps).find(s => s.id === id);
 const passes = (id, line) => { const s = start(step(id)); return !!step(id).check(LAB.context(s, s.run(line))); };
-[['pro-cd', 'cd ../../etc'], ['pro-relative', 'cd ./log'], ['pro-relative', 'cd log/'], ['pro-relative', 'cd /var; cd log'], ['pro-root', 'sudo su'], ['pro-ps1', 'echo "$PS1"'], ['pro-custom', "export PS1='\\t \\$ '"], ['hel-hidden', 'ls -lA'], ['hel-hidden', 'ls --all ~'], ['hel-size', 'ls --sort=size'], ['hel-size', 'ls -lhS'], ['hel-apropos', 'man -k password'], ['hel-section', 'man 5 passwd | cat'], ['sys-whoami', 'id -un'], ['sys-whoami', 'echo $USER'], ['sys-id', 'groups'], ['sys-host', 'uname -n'], ['sys-host', 'cat /etc/hostname'], ['sys-uname', 'uname -a'], ['sys-uname', 'cat /proc/version'], ['sys-ps', 'ps -ef'], ['sys-ps', 'ps -e'], ['sys-ps', 'ps aux | grep sshd'], ['sys-ip', 'ip addr show eth0'], ['sys-ip', 'ifconfig'], ['sys-ip', 'hostname -I'], ['sys-ss', 'netstat -tln'], ['sys-ss', 'sudo ss -tlnp'], ['sys-env', 'echo $SHELL'], ['sys-env', 'env | grep SHELL'], ['sce-who', 'groups'], ['pro-history', 'cat ~/.bash_history'], ['sys-passwd', 'cat /etc/passwd | grep bash'], ['sys-passwd', 'grep -v nologin /etc/passwd'], ['sys-ssp', 'sudo netstat -tlnp'], ['sys-ssp', 'sudo lsof -i -P'], ['sys-ssh', 'ssh -p 22 svc-web@depo-02'], ['sys-ssh', 'ssh -l svc-web 10.10.20.7'], ['sys-sudol', 'sudo --list'], ['pra-ls-root', 'cd / && ls -l'], ['pra-daemon', 'ps -ef'], ['pra-myshell', 'env'], ['pra-osrelease', 'grep PRETTY /etc/os-release'], ['pra-home', 'cd ~'], ['pra-home', 'cd ~ogrenci'], ['pra-sudocat', 'sudo head /root/not.txt'], ['pra-sudocat', 'sudo bash -c "cat /root/not.txt"'], ['pra-grephelp', 'ls --help | grep -i rev'], ['pra-newest', 'ls -l --sort=time'], ['pra-newest', 'ls -lat | grep -v bash'], ['pra-envpath', 'echo $PATH'], ['pra-envpath', 'printenv PATH'], ['pra-rootprocs', 'ps aux | grep ^root'], ['pra-rootprocs', 'ps -ef | grep root'], ['pra-depoip', 'hostname -I'], ['pra-depodb', 'ps aux']]
+[['pro-cd', 'cd ../../etc'], ['pro-relative', 'cd ./log'], ['pro-relative', 'cd log/'], ['pro-relative', 'cd /var; cd log'], ['pro-root', 'sudo su'], ['pro-ps1', 'echo "$PS1"'], ['pro-custom', "export PS1='\\t \\$ '"], ['hel-hidden', 'ls -lA'], ['hel-hidden', 'ls --all ~'], ['hel-size', 'ls --sort=size'], ['hel-size', 'ls -lhS'], ['hel-apropos', 'man -k password'], ['hel-section', 'man 5 passwd | cat'], ['sys-whoami', 'id -un'], ['sys-whoami', 'echo $USER'], ['sys-id', 'groups'], ['sys-host', 'uname -n'], ['sys-host', 'cat /etc/hostname'], ['sys-uname', 'uname -a'], ['sys-uname', 'cat /proc/version'], ['sys-ps', 'ps -ef'], ['sys-ps', 'ps -ef'], ['sys-ps', 'ps aux | grep worker'], ['sys-ip', 'ip addr show eth0'], ['sys-ip', 'ifconfig'], ['sys-ip', 'hostname -I'], ['sys-ss', 'netstat -tln'], ['sys-ss', 'sudo ss -tlnp'], ['sys-env', 'echo $DB_PASSWORD'], ['sys-env', 'env | grep PASS'], ['sys-passwd', 'cat /etc/passwd | grep "/bin/bash"'], ['sce-who', 'groups'], ['pro-history', 'cat ~/.bash_history'], ['sys-passwd', 'cat /etc/passwd | grep bash'], ['sys-passwd', 'grep -v nologin /etc/passwd'], ['sys-ssp', 'sudo netstat -tlnp'], ['sys-ssp', 'sudo lsof -i -P'], ['sys-ssh', 'ssh -p 22 svc-web@depo-02'], ['sys-ssh', 'ssh -l svc-web 10.10.20.7'], ['sys-sudol', 'sudo --list'], ['pra-ls-root', 'cd / && ls -l'], ['pra-daemon', 'ps -ef'], ['pra-myshell', 'env'], ['pra-osrelease', 'grep PRETTY /etc/os-release'], ['pra-home', 'cd ~'], ['pra-home', 'cd ~ogrenci'], ['pra-sudocat', 'sudo head /root/not.txt'], ['pra-sudocat', 'sudo bash -c "cat /root/not.txt"'], ['pra-grephelp', 'ls --help | grep -i rev'], ['pra-newest', 'ls -l --sort=time'], ['pra-newest', 'ls -lat | grep -v bash'], ['pra-envpath', 'echo $PATH'], ['pra-envpath', 'printenv PATH'], ['pra-rootprocs', 'ps aux | grep ^root'], ['pra-rootprocs', 'ps -ef | grep root'], ['pra-depoip', 'hostname -I'], ['pra-depodb', 'ps aux']]
   .forEach(([id, l]) => t(`${id} "${l}" geçer`, () => assert(passes(id, l))));
 [['pro-relative', 'cd /var/log'], ['pro-relative', 'cd ~/../../var/log'], ['hel-size', 'ls -l'], ['hel-size', 'ls -lSr'], ['hel-section', 'man passwd'], ['sys-passwd', 'cat /etc/passwd'], ['sys-ssp', 'ss -tlnp'], ['sys-ssp', 'sudo ss -tln'], ['sys-ssh', 'ssh 10.10.20.7'], ['sys-ssh', 'ssh svc-web@10.10.20.7 uname -r'], ['sys-who', 'whoami'], ['sys-ps', 'ps'], ['sys-ss', 'ss -t'], ['sys-ss', 'ss -tl'], ['sys-uname', 'uname'], ['pro-custom', 'PS1=\\t'], ['sys-uname', 'echo 6.1.0-18-amd64'], ['pro-ps1', 'echo PS1'], ['pra-ls-root', 'ls'], ['pra-ls-root', 'ls /etc'], ['pra-daemon', 'ps'], ['pra-myshell', 'cat /etc/shells'], ['pra-osrelease', 'uname -a'], ['pra-lts', 'uname -a'], ['pra-home', 'cd /'], ['pra-sudocat', 'cat /root/not.txt'], ['pra-sudocat', 'sudo -i'], ['pra-sudocat', 'sudo ls /root'], ['pra-grephelp', 'ls --help'], ['pra-newest', 'ls -ltr'], ['pra-newest', 'ls -l'], ['pra-envpath', 'env'], ['pra-rootprocs', 'ps aux'], ['pra-depodb', 'ps']]
   .forEach(([id, l]) => t(`${id} "${l}" geçmez`, () => assert(!passes(id, l))));
@@ -221,7 +221,7 @@ t('-h her araçta gerçekteki gibi davranır', () => {
 });
 t('ls -lh boyutları ve total satırını kısaltır', () => {
   assert.match(sh('ls -l').out, /^total 5140\n/); const o = sh('ls -lh').out; assert.match(o, /^total 5\.1M\n/); assert.match(o, / 5\.0M .*yedek\.tar/); assert.match(o, / 4\.0K .*Belgeler/); assert.match(o, / 600 .*rapor/);
-  assert.match(sh('ls -lh /etc').out, /^total 24K\n/); assert.equal(sh('ls -h').out, sh('ls').out);
+  assert.match(sh('ls -lh /etc').out, /^total 32K\n/); assert.equal(sh('ls -h').out, sh('ls').out);
 });
 t('apropos ipuçları hataya göre değişir', () => {
   const st = step('hel-apropos'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
@@ -269,6 +269,107 @@ t('ls, grep ve sort hatada 2 ile çıkar', () => {
   ['ls -y', 'ls yok', 'grep a yok', 'sort yok', 'ls -help'].forEach(l => assert.equal(sh(l).code, 2, l));
   assert.equal(sh('echo a | grep b').code, 1); assert.equal(sh('cat yok').code, 1); assert.match(sh('ls -help').err, /invalid option -- 'e'/); assert.match(sh('grep -r a').err, /Simülasyon/); assert.match(sh('apropos disk').out, /^fdisk \(8\)/);
 });
+t('who am i yalnızca kendi oturumunu gösterir', () => {
+  assert.match(sh('who am i').out, /^ogrenci .*\n$/); assert.equal(sh('who -m').out, sh('who am i').out); assert.equal(sh('who').out.trim().split('\n').length, 2);
+  assert.match(sh('who ami').err, /No such file/); assert.match(sh('who a b c').err, /extra operand 'c'/); assert.match(sh('who -x').err, /invalid option/);
+});
+t('whoami ipuçları hataya göre değişir', () => {
+  const st = step('sys-whoami'), run = (q, l) => { const s = start(q); return LAB.context(s, s.run(l)); };
+  ['whoami', 'id', 'id -un', 'echo $USER', 'printenv USER', '/usr/bin/whoami'].forEach(l => { assert(st.check(run(st, l)), l); assert(st.alt.check(run(st.alt, l)), l); });
+  ['echo ogrenci', 'echo svc-web', 'sudo whoami', 'who', 'who am i', 'id -u', 'whoami --help', 'groups'].forEach(l => { assert(!st.check(run(st, l)), l); assert(!st.alt.check(run(st.alt, l)), l); });
+  [['who am i', /bitişik/], ['WhoAmI', /küçük harfle/], ['whoiam', /sırası/], ['sudo whoami', /sudo olmadan/], ['sudo -i', /exit/], ['who', /oturum açmış/], ['man whoami', /seçeneksiz/], ['whoami x', /tek başına/], ['echo ogrenci', /geri verir/], ['id -u', /numarayı/], ['hostname', /makineyi/]].forEach(([l, re]) => assert.match(st.wrong(run(st, l)) || '', re, l));
+  assert(!st.wrong(run(st, 'ls')));
+});
+t('id, groups ve /etc/group birbiriyle uyumlu', () => {
+  assert.equal(sh('groups ayse').out, 'ayse : ayse\n'); assert.equal(sh('groups ogrenci').out, 'ogrenci : ogrenci adm sudo yedekleme\n'); assert.equal(sh('groups').out, 'ogrenci adm sudo yedekleme\n'); assert.match(sh('groups yok').err, /no such user/);
+  assert.equal(sh('id -a').out, sh('id').out); assert.equal(sh('id ogrenci ayse').out.trim().split('\n').length, 2); const x = sh('id yok ayse'); assert.equal(x.code, 1); assert.match(x.out, /ayse/);
+  assert.equal(sh('grep yedekleme /etc/group').out, 'yedekleme:x:1337:ogrenci\n'); assert.match(sh('cat /etc/group').out, /^ogrenci:x:1000:$/m); assert.match(new Shell('depo').run('cat /etc/group').out, /^docker:x:998:svc-web$/m);
+});
+t('id ipuçları hataya göre değişir', () => {
+  const st = step('sys-id'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  ['id', 'groups', 'id -Gn', 'id ogrenci', 'cat /etc/group', 'id | grep yedekleme', 'grep yedekleme /etc/group'].forEach(l => assert(st.check(run(l)), l));
+  [['whoami', /yalnızca adını/], ['ID', /küçük harfle/], ['sudo id', /sudo olmadan/], ['sudo -i', /exit/], ['id -G', /numaraları/], ['id -u', /tek bilgiye/], ['id ayse', /Başka bir hesabın/], ['groups ayse', /Başka bir hesabın/], ['id -x', /iki harfi/], ['man id', /seçeneksiz/], ['cat /etc/passwd', /ana grubun/], ['group', /identity/], ['sudo -l', /birazdan/]].forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  assert(!st.wrong(run('ls'))); assert(!st.check(run('echo 1337 yedekleme')));
+});
+t('who seçenekleri ve ipuçları', () => {
+  assert.match(sh('who').out, /^ayse     pts\/1        2026-11-03 09:11 \(10\.10\.14\.9\)\nogrenci  pts\/0        2026-11-03 09:12 \(10\.10\.14\.5\)\n$/);
+  assert.equal(sh('who -s').out, sh('who').out); assert.match(sh('who -H').out, /^NAME     LINE         TIME             COMMENT\nayse/); assert.equal(sh('who -q').out, 'ayse ogrenci\n# users=2\n'); assert.equal(sh('who -b').out, '         system boot  2026-11-03 09:10\n'); assert.match(sh('who -u').out, /09:11   \. +1290 \(10/);
+  const st = step('sys-who'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  ['who', 'who -H', 'who -u', 'who | grep ayse', 'sudo who'].forEach(l => assert(st.check(run(l)), l));
+  [['who am i', /senin oturumunu/], ['who -m', /senin oturumunu/], ['WHO', /küçük harfle/], ['woh', /yakın/], ['man who', /seçeneksiz/], ['who ayse', /adı almaz/], ['who -x', /Seçenek gerekmez/], ['who -q', /adres yok/], ['whoami', /yalnızca seni/], ['id ayse', /bağlı olduğunu/], ['cat /etc/passwd', /bütün hesapları/], ['ls /home', /bütün hesapları/], ['w', /üç harfi/], ['ps aux', /sonra/]].forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  assert(!st.wrong(run('date')));
+});
+t('sudo -l seçenekleri ve ipuçları', () => {
+  assert.equal(sh('sudo -nl').out, sh('sudo -l').out); assert.equal(sh('sudo -l ls -a').out, '/usr/bin/ls -a\n'); assert.equal(sh('sudo -l yok').code, 1); assert.equal(sh('sudo -l -U ayse').out, 'User ayse is not allowed to run sudo on atolye.\n'); assert.match(sh('sudo -lU yok').err, /unknown user yok/);
+  assert.equal(sh('sudo -v').out, ''); assert.equal(sh('sudo -k').code, 0); assert.match(sh('cat /etc/sudoers').err, /Permission denied/); assert.match(sh('sudo cat /etc/sudoers').out, /^%sudo\tALL=\(ALL:ALL\) NOPASSWD: ALL$/m); assert.match(new Shell('depo').run('sudo -l').err, /may not run sudo/);
+  const st = step('sys-sudol'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  ['sudo -l', 'sudo --list', 'sudo -ll', 'sudo -n -l', 'sudo -l | grep NOPASSWD'].forEach(l => assert(st.check(run(l)), l));
+  [['sudo –l', /uzun çizgi/], ['sudo-l', /boşluk koy/], ['SUDO -l', /küçük harfle/], ['sudo - l', /boşluk olmaz/], ['sudo l', /- ile başlar/], ['sudo -L', /küçük l/], ['sudo -1', /küçük l/], ['sudo -list', /iki tire/], ['sudo -l ls', /tek bir komutun/], ['sudo -l -U ayse', /başka bir hesabın/], ['man sudo', /privileges/], ['sudo', /tek başına/], ['id', /kendisine sor/], ['cat /etc/sudoers', /bu dosyada/], ['su -', /geçer/], ['sudo -i', /exit/], ['sudo -x', /list/], ['sudo whoami', /root yetkisiyle/]].forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  assert(!st.wrong(run('date')));
+});
+t('hostname seçenekleri ve ipuçları', () => {
+  ['hostname', 'hostname -s', 'hostname -f', 'hostname --short'].forEach(l => assert.equal(sh(l).out, 'atolye\n', l)); assert.equal(sh('hostname -i').out, '127.0.1.1\n'); assert.match(sh('hostname web02').err, /must be root/);
+  const st = step('sys-host'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  ['hostname', 'uname -n', 'cat /etc/hostname', 'echo $HOSTNAME', 'hostname; whoami'].forEach(l => assert(st.check(run(l)), l));
+  [['Hostname', /küçük harfle/], ['host name', /bitişik/], ['hostnme', /yakın/], ['man hostname', /seçeneksiz/], ['hostname web02', /değiştirmeye/], ['sudo hostname web02', /değiştirmeye/], ['hostname -I', /adresini/], ['whoami', /kullanıcıları/], ['uname', /adı yok/], ['pwd', /dizini/], ['echo atolye', /geri verir/], ['sudo -l', /gerekmez/]].forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  assert(!st.wrong(run('date')));
+});
+t('uname seçenekleri ve ipuçları', () => {
+  assert.equal(sh('uname -a').out, 'Linux atolye 6.1.0-18-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 (2024-02-01) x86_64 GNU/Linux\n'); assert.equal(sh('uname -pi').out, 'unknown unknown\n'); assert.equal(sh('uname').out, 'Linux\n'); assert.equal(sh('uname -mr').out, '6.1.0-18-amd64 x86_64\n');
+  const st = step('sys-uname'), run = (q, l) => { const s = start(q); return LAB.context(s, s.run(l)); }, alt = { ...st, ...st.alt };
+  ['uname -r', 'uname -a', 'uname -sr', 'uname --kernel-release', 'cat /proc/version'].forEach(l => assert(st.check(run(st, l)), l)); ['uname -m', 'uname -a'].forEach(l => assert(alt.check(run(alt, l)), l));
+  [['Uname -r', /küçük harfle/], ['uname –r', /uzun çizgi/], ['uname-r', /boşluk koy/], ['uname - r', /boşluk olmaz/], ['uname r', /- ile başlar/], ['unmae -r', /yakın/], ['man uname', /kernel release/], ['uname --help', /kernel release/], ['uname -h', /--help/], ['uname -R', /farklıdır/], ['uname -x', /seçenek yok/], ['uname -v', /release gerekiyor/], ['uname', /kernel'ın adını/], ['uname -m', /başka bir parçası/], ['cat /etc/os-release', /dağıtımın/], ['ls /boot', /kurulu/], ['hostname', /makinenin adı/], ['lscpu', /kurulu değil/], ['echo 6.1.0-18-amd64', /geri verir/]].forEach(([l, re]) => { const c = run(st, l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  assert.match(alt.wrong(run(alt, 'uname --help')), /machine hardware name/); assert.match(alt.wrong(run(alt, 'uname -r')), /machine hardware name/); assert(!st.wrong(run(st, 'date')));
+});
+t('pwd davranışı ve ipuçları', () => {
+  assert.equal(sh('pwd -P').out, '/home/ogrenci\n'); assert.equal(sh('pwd x').out, '/home/ogrenci\n'); assert.match(sh('pwd -x').err, /pwd: -x: invalid option\npwd: usage: pwd \[-LP\]/); assert.equal(sh('ls /var/www').out, 'html\n');
+  const st = step('sys-pwd'), alt = { ...st, ...st.alt }, run = (q, ...l) => { const s = start(q); let r; l.forEach(x => { r = LAB.context(s, s.run(x)); }); return r; };
+  assert.equal(start(st).prompt(), '$ '); assert.equal(start(st).user, 'www-data'); assert.equal(start(alt).prompt(), '$ ');
+  ['pwd', 'pwd -P', 'echo $PWD', 'whoami; pwd'].forEach(l => assert(st.check(run(st, l)), l)); assert(alt.check(run(alt, 'cd /var/log', 'pwd'))); assert(alt.check(run(alt, 'cd ../../var/log; pwd')));
+  [['PWD', /küçük harfle/], ['pdw', /yakın/], ['cwd', /yakın/], ['man pwd', /seçeneksiz/], ['pwd -x', /tek başına/], ['cd', /götürür/], ['cd /var/www/html && pwd', /götürür/], ['ls', /içindekileri/], ['whoami', /ilk adım/], ['hostname', /makineyi/], ['exit', /kapandı/], ['echo /var/www/html', /geri verir/]].forEach(([l, re]) => { const c = run(st, l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  [['cd /var/log', /doğrula/], ['pwd && cd /var/log', /önce çalıştı/], ['pwd', /Önce/], ['cd var/log', /başına \//], ['cd /var/logs && pwd', /diye bir dizin yok/], ['ls /var/log', /yolunu yazmaz/]].forEach(([l, re]) => { const c = run(alt, l); assert(!alt.check(c), l); assert.match(alt.wrong(c) || '', re, l); });
+});
+t('ps seçenekleri ve ipuçları', () => {
+  assert.equal(sh('ps -aux').out.replace(/-aux/, 'aux'), sh('ps aux').out); assert.match(sh('ps aux').out, /^USER +PID %CPU %MEM TTY +STAT START +TIME COMMAND\n/); assert.match(sh('ps -A').out, /sshd/);
+  assert(!/sshd|ayse/.test(sh('ps x').out)); assert.match(sh('ps a').out, /-bash|bash/); assert(!/sshd/.test(sh('ps a').out)); assert.equal(sh('ps').out.split('\n').length, 4); assert.match(sh('ps -ef').out, /www-data +902 +901/);
+  const st = step('sys-ps'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+  ['ps aux', 'ps -aux', 'ps aux | grep nginx', 'ps -ef', 'ps -ef | grep nginx', 'ps aux | grep www-data'].forEach(l => assert(st.check(run(l)), l));
+  [['ps', /senin terminalin/], ['ps a', /x harfini/], ['ps x', /a harfini/], ['ps ux', /a harfini/], ['ps ax', /kullanıcısı görünmüyor/], ['ps -e', /kullanıcısı görünmüyor/], ['ps aux | grep Nginx', /küçük harfle ara/], ['ps aux | grep ngnix', /yazımını/], ['ps aux | grep ssh', /kelimeyi değiştir/], ['ps auy', /tanımadı/], ['PS aux', /küçük harfle yaz/], ['psaux', /boşluk koy/], ['sp aux', /yakın/], ['man ps', /birlikte/], ['systemctl status nginx', /henüz/], ['top', /burada yok/], ['ss -tln', /birazdan/], ['grep nginx', /süzecek/]].forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+});
+t('env, passwd ve lsblk ipuçları', () => {
+  const look = (id, isAlt, ok, bad) => {
+    const st = step(id), q = isAlt ? { ...st, ...st.alt } : st, run = l => { const s = start(q); return LAB.context(s, s.run(l)); };
+    ok.forEach(l => assert(q.check(run(l)), l)); bad.forEach(([l, re]) => { const c = run(l); assert(!q.check(c), l); assert.match(q.wrong(c) || '', re, l); });
+  };
+  assert.equal(start(step('sys-env')).user, 'www-data');
+  look('sys-env', false, ['env', 'printenv', 'printenv DB_PASSWORD', 'export', 'env | grep -i pass'], [['ENV', /küçük harfle/], ['echo DB_PASSWORD', /başına \$/], ["echo '$DB_PASSWORD'", /Tek tırnak/], ['$DB_PASSWORD', /echo koy/], ['evn', /üç harfli/], ['man env', /seçeneksiz/], ['env | grep pass', /büyük harfle/], ['env | grep USER', /tamamına/], ['echo $PATH', /başka bir değer/], ['cat /etc/passwd', /dosyada değil/], ['ps aux', /çalışan programları/], ['echo Kis-2026', /başka bir değer/]]);
+  look('sys-env', true, ['env', 'env | grep LANG', 'echo $LANG'], [['echo LANG', /başına \$/], ['env | grep lang', /büyük harfle/]]);
+  look('sys-passwd', false, ['grep bash /etc/passwd', 'cat /etc/passwd | grep "/bin/bash"', 'grep -v "false\\|nologin" /etc/passwd'], [['cat /etc/passwd', /Servis hesapları/], ['cat /etc/shadow', /özetlerini/], ['passwd', /parola değiştirir/], ['grep bash /etc/password', /kısa yazılır/], ['grep bash passwd', /Tam yolunu/], ['grep /etc/passwd bash', /ters/], ['cat /etc/shells', /kurulu shell/], ['grep Bash /etc/passwd', /küçük harfle/], ['grep -c bash /etc/passwd', /Sayıyı/], ['grep -v bash /etc/passwd', /-v eşleşenleri/], ['grep root /etc/passwd', /bazı hesaplar/], ['id', /bütün hesaplar/]]);
+  look('sys-lsblk', false, ['lsblk'], [['LSBLK', /küçük harfle/], ['ls blk', /bitişik/], ['lsblock', /yakın/], ['man lsblk', /seçeneksiz/], ['df -h', /kurulu değil/], ['sudo fdisk -l', /kurulu değil/], ['lsusb', /Aynı aileden/], ['ls /', /hangi diskte/]]);
+});
+t('PATH ve root process pekiştirme ipuçları', () => {
+  const look = (id, ok, bad) => {
+    const st = step(id), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+    ok.forEach(l => assert(st.check(run(l)), l)); bad.forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  };
+  look('pra-envpath', ['env | grep PATH', 'echo $PATH', 'printenv PATH', 'export | grep PATH', 'env | grep -i path'], [['env', /diğerleri/], ['env PATH', /komut sayılır/], ['env $PATH', /komut sayılır/], ['printenv $PATH', /\$ koyma/], ['printenv path', /büyük harfle/], ['echo $path', /büyük harfle/], ['env | grep path', /büyük harfle/], ['echo PATH', /başına \$/], ["echo '$PATH'", /Tek tırnak/], ['$PATH', /echo koy/], ['which ls', /tek bir komutun/], ['grep PATH', /liste bekliyor/], ['ENV', /küçük harfle/]]);
+  look('pra-rootprocs', ['ps aux | grep root', 'ps -ef | grep root', 'ps aux | grep ^root', 'ps aux | grep -w root', 'ps -u root', 'ps -U root', 'ps -fu root'], [['ps aux', /root olmayan/], ['ps', /servisler yok/], ['ps | grep root', /servisler yok/], ['ps aux | grep ROOT', /küçük harfle/], ['ps aux | grep -v root', /-v eşleşenleri/], ['ps aux grep root', /arasına \|/], ['ps aux > root', /dosyaya/], ['ps aux | grep sshd', /bazı process/], ['ps -e', /kullanıcı sütunu/], ['ps -e | grep root', /hiçbir satır/], ['grep root', /liste bekliyor/], ['PS aux', /küçük harfle/], ['top', /burada yok/], ['sudo ps aux', /root olmayan/]]);
+});
+t('yeni pekiştirme ipuçları: göreli yol, ilk bakış, diğer kullanıcı', () => {
+  const look = (id, ok, bad) => {
+    const st = step(id), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };
+    ok.forEach(l => assert(st.check(run(l)), l)); bad.forEach(([l, re]) => { const c = run(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+  };
+  look('pra-relup', ['cd ../../log', 'cd ../../log/', 'cd ../../../var/log', 'cd ..; cd ../log'], [['cd /var/log', /göreli yol kullanmadın/], ['cd ../log', /Bir \.\. daha/], ['cd log', /yukarı çık/], ['cd..', /boşluk koy/], ['cd .... ', /Üç ya da dört/], ['cd .. .. log', /boşluk değil/], ['cd ../../../log', /Fazla çıktın/], ['cd ../..', /Şu an \/var /]]);
+  look('pra-firstlook', ['uname -nr', 'uname -a', 'uname -rn', 'hostname; uname -r'], [['uname', /çıktıda yok/], ['uname -r', /adı eksik/], ['uname -n', /release eksik/], ['hostname', /release eksik/], ['uname --help', /network node/], ['UNAME -a', /küçük harfle/], ['cat /etc/os-release', /distro/]]);
+  look('pra-otheruser', ['grep ayse /etc/passwd', 'cat /etc/passwd | grep ayse', 'who; grep ayse /etc/passwd'], [['who', /Adı buldun/], ['whoami', /yalnızca seni/], ['id ayse', /shell/], ['cat /etc/passwd', /Başka hesaplar/], ['grep bash /etc/passwd', /Başka hesaplar/], ['grep root /etc/passwd', /başka bir hesap/], ['grep ayse', /nerede/], ['grep /etc/passwd ayse', /ters/], ['grep Ayse /etc/passwd', /küçük harfle/], ['grep ayse passwd', /tam yolunu/]]);
+});
+t('ps -u, grep -w ve env ADI', () => {
+  assert(!/bash/.test(sh('ps -u root').out)); assert.match(sh('ps -u root').out, /sshd/); assert.match(sh('ps -u www-data').out, /nginx/); assert.match(sh('ps -fu root').out, /^UID/);
+  assert.match(sh('ps -u yok').err, /user name does not exist/); assert.match(sh('ps -aux').out, /www-data/); assert.match(sh('ps -u').out, /USER|PID/);
+  assert.equal(sh('echo roots | grep -w root').out, ''); assert.equal(sh('echo a root b | grep -w root').out, 'a root b\n');
+  const r = sh('env PATH'); assert.match(r.err, /env: 'PATH': No such file or directory/); assert.equal(r.code, 127);
+});
 t('man ipuçları hataya göre değişir', () => {
   const st = step('hel-man'), w = (x, l) => { const s = start(x), c = LAB.context(s, s.run(l)); assert(!x.check(c), l); return x.wrong(c) || ''; };
   [['ls --help', /kısa yardım/], ['manls', /boşluk/], ['man', /adını ver/], ['man -ls', /tire/], ['ls man', /Sıra ters/], ['Man ls', /küçük harf/], ['man LS', /küçük harf/], ['men ls', /manual/], ['info ls', /manual/], ['help ls', /kendi komut/], ['man 2 ls', /Rakam/], ['man cat', /ls komutunun/], ['ls', /başına man/]].forEach(([l, r]) => assert.match(w(st, l), r, l));
@@ -311,6 +412,39 @@ t('cd ipuçları hataya göre değişir', () => {
   assert(!/başına \//.test(w('pro-cd', 'cd /ETC'))); assert(!w('pro-cd', 'ls /etc'));
   [['cd /var/log', /tam yol/], ['cd /log', /kök dizinde/], ['cd', /cd \/var ile/], ['cd www', /cd \.\. ile/]].forEach(([l, re]) => assert.match(w('pro-relative', l) || '', re, l)); assert(!w('pro-relative', 'cd /var/log', 'cd ..')); assert(!w('pro-relative', 'ls'));
 });
+t('01 pekiştirmeleri yaygın yanlışları karşılar', () => {
+  const run = (id, l) => { const st = step(id), s = start(st), c = LAB.context(s, s.run(l)); return [!!st.check(c), st.wrong && st.wrong(c) || '']; };
+  [['pra-ls-root', 'ls /'], ['pra-daemon', 'ps aux'], ['pra-daemon', 'ps -ef | grep cron'], ['pra-osrelease', 'cat /etc/os-release'], ['pra-lts', 'grep PRETTY /etc/os-release'], ['pra-myshell', 'echo $SHELL'], ['pra-shells', 'grep zsh /etc/shells']]
+    .forEach(([id, l]) => assert(run(id, l)[0], id + ': ' + l));
+  [['pra-ls-root', 'ls', /yalnızca \//], ['pra-ls-root', 'cd /', /ls kullan/], ['pra-daemon', 'ps', /aux ekle/], ['pra-daemon', 'ps aux | grep sshd', /cron yok/], ['pra-osrelease', 'uname -a', /os-release/], ['pra-lts', 'ls /etc/os-release', /cat kullan/], ['pra-myshell', 'echo SHELL', /\$ koymadığın/], ['pra-shells', 'echo $SHELL', /Bütün liste/]]
+    .forEach(([id, l, re]) => { const [ok, w] = run(id, l); assert(!ok, id + ' geçmemeli: ' + l); assert.match(w, re, id + ': ' + l); });
+});
+/* Ağ komutları gerçek çıktıya uyar */
+t('ip adresleri: inet6, -4, -br ve bilinmeyen seçenek', () => {
+  const a = sh('ip a').out; assert(/inet6 ::1\/128/.test(a) && /inet6 fe80::/.test(a) && /scope global dynamic eth0/.test(a));
+  assert(!/inet6|link\/ether/.test(sh('ip -4 a').out)); assert.equal(sh('ip -br a').out.trim().split('\n').length, 2); assert.equal(sh('ip -z a').code, 255);
+});
+t('iki makinenin MAC adresi ayrıdır', () => { const mac = m => new LabShell.Shell(m).run('ip link').out.match(/ether (\S+)/)[1]; assert.notEqual(mac('atolye'), mac('depo')); });
+t('ss tek protokolde Netid yazmaz, ikisinde yazar', () => {
+  assert(/^State\s+Recv-Q/.test(sh('ss -tln').out)); assert(/^State/.test(sh('ss -uln').out)); assert(/^Netid/.test(sh('ss -tuln').out)); assert(/^Netid/.test(sh('ss').out));
+});
+t('ss -p nginx\'in iki process\'ini de gösterir', () => assert(/:80 .*\("nginx",pid=902,fd=6\),\("nginx",pid=901,fd=6\)/.test(sh('sudo ss -tlnp').out)));
+t('lsof -i adres süzer', () => {
+  const o = sh('sudo lsof -i :80').out; assert(/nginx/.test(o) && !/sshd|dhclient/.test(o)); assert(/UDP \*:68/.test(sh('sudo lsof -nP -iUDP').out)); assert.equal(sh('lsof -i').code, 1);
+});
+t('dinleyen her soketin process\'i ps listesinde var', () => Object.values(LabShell.MACHINES).forEach(m => m.socks.forEach(x => assert(m.procs.some(p => p.pid === x[4]), x[3]))));
+t('ssh parmak izini yalnızca ilk bağlantıda sorar', () => {
+  const s = new LabShell.Shell(); assert(/authenticity of host/.test(s.run('ssh svc-web@10.10.20.7').out)); s.run('exit'); assert(!/authenticity/.test(s.run('ssh svc-web@10.10.20.7').out));
+});
+const says = (id, line, re, alt) => t(id + (alt ? ' (tekrar)' : '') + ' "' + line + '" ipucu', () => { const st = alt ? { ...step(id), ...step(id).alt } : step(id), s = start(st), c = LAB.context(s, s.run(line)); assert(!st.check(c), 'geçti'); assert(re.test(st.wrong(c) || ''), String(st.wrong(c))); });
+[['sys-ip', 'ipconfig', /Windows/], ['sys-ip', 'ip link', /MAC/], ['sys-ip', 'ip a show lo', /lo makinenin/], ['sys-ip', 'ip -6 a', /IPv6/], ['sys-ip', 'ipa', /boşluk/],
+  ['sys-ss', 'ss tln', /tire/], ['sys-ss', 'ss -uln', /UDP soketleri/], ['sys-ss', 'ss -tl', /Numara/], ['sys-ss', 'ss -tn', /kurulmuş/],
+  ['sys-ssp', 'ss -tlnp', /root yetkisi/], ['sys-ssp', 'sudo ss -tln', /-p/], ['sys-ssp', 'ps aux', /hangi portu/], ['sys-ssp', 'sudo ss -tlp', /Numara/],
+  ['sys-ssh', 'ssh 10.10.20.7', /kendi adını/], ['sys-ssh', 'ssh svc-web 10.10.20.7', /@ koy/], ['sys-ssh', 'ssh 10.10.20.7@svc-web', /Sıra ters/], ['sys-ssh', 'ssh svc-web@10.10.20.7:22', /-p ile/], ['sys-ssh', 'ssh -p 2222 svc-web@10.10.20.7', /dinleyen/], ['sys-ssh', 'ssh svc-web@10.10.20.7 id', /tek komut/], ['sys-ssh', 'svc-web@10.10.20.7', /programın adı/],
+  ['sce-who', 'whoami', /Gruplar/], ['sce-who', 'id -u', /seçeneksiz/], ['sce-kernel', 'cat /etc/os-release', /dağıtımın/], ['sce-kernel', 'uname', /release|Release/], ['sce-ports', 'ss -tn', /kurulmuş/]].forEach(x => says(...x));
+says('sys-ss', 'ss -tln', /UDP'ninkini/, true); says('sce-ports', 'ss -tln', /-p/, true); says('sce-ports', 'sudo ss -tlnp', /sudo yetkisi yok/, true);
+[['sys-ip', 'ip -br a'], ['sys-ip', 'ip -4 addr'], ['sys-ssp', 'sudo lsof -i :80'], ['sys-ssp', 'sudo ss -tulpn | grep :80']].forEach(([id, l]) => t(id + ' "' + l + '" geçer', () => assert(passes(id, l))));
+
 /* Doğru şık uzunluğundan tahmin edilememeli: rastgele oran üçte birdir */
 t('şık dengesi', () => {
   const qs = lessons.flatMap(l => l.steps).flatMap(s => [s, s.alt]).filter(q => q && q.options);

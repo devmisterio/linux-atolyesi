@@ -8,22 +8,22 @@
   const proc = (user, pid, tty, cmd, cpu = '0.0', mem = '0.1') => ({ user, pid, tty, cmd, cpu, mem });
   const MACHINES = {
     atolye: {
-      host: 'atolye', ip: '10.10.14.23', os: 'Debian GNU/Linux 12 (bookworm)', osId: 'debian', kernel: '6.1.0-18-amd64',
+      host: 'atolye', ip: '10.10.14.23', ip6: 'fe80::250:56ff:feb9:1c7e', mac: '00:50:56:b9:1c:7e', dhcp: true, key: 'q3Vd8sYb1mKx0RzT7uPnE5hLw2CfJ9aGtN4iOoXvBk6', os: 'Debian GNU/Linux 12 (bookworm)', osId: 'debian', kernel: '6.1.0-18-amd64',
       version: '#1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 (2024-02-01)', disk: '40G',
-      others: [{ name: 'ayse', uid: 1001, tty: 'pts/1', at: '08:47', from: '10.10.14.9' }],
+      others: [{ name: 'ayse', uid: 1001, tty: 'pts/1', at: '09:11', from: '10.10.14.9' }],
       past: ['ls', 'cd /var/log', 'uname -a', 'ssh svc-web@10.10.20.7'],
       user: { name: 'ogrenci', uid: 1000, sudo: true, groups: [[1000, 'ogrenci'], [4, 'adm'], [27, 'sudo'], [1337, 'yedekleme']] },
-      procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.6'), proc('root', 412, '?', '/lib/systemd/systemd-journald', '0.0', '0.8'), proc('root', 688, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 731, '?', '/usr/sbin/cron -f'), proc('www-data', 902, '?', 'nginx: worker process', '0.1', '0.4'), proc('ayse', 1288, 'pts/1', '-bash', '0.0', '0.5')],
-      socks: [['tcp', '0.0.0.0', 22, 'sshd', 688], ['tcp', '0.0.0.0', 80, 'nginx', 902], ['udp', '0.0.0.0', 68, 'dhclient', 540]]
+      procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.6'), proc('root', 412, '?', '/lib/systemd/systemd-journald', '0.0', '0.8'), proc('root', 540, '?', 'dhclient eth0'), proc('root', 688, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 731, '?', '/usr/sbin/cron -f'), proc('root', 901, '?', 'nginx: master process', '0.0', '0.1'), proc('www-data', 902, '?', 'nginx: worker process', '0.1', '0.4'), proc('ayse', 1288, 'pts/1', '-bash', '0.0', '0.5')],
+      socks: [['tcp', '0.0.0.0', 22, 'sshd', 688], ['tcp', '0.0.0.0', 80, 'nginx', 902, 6, [[901, 6]]], ['udp', '0.0.0.0', 68, 'dhclient', 540, 7]]
     },
     depo: {
-      host: 'depo-02', ip: '10.10.20.7', os: 'Ubuntu 20.04.6 LTS', osId: 'ubuntu', kernel: '5.4.0-42-generic',
+      host: 'depo-02', ip: '10.10.20.7', ip6: 'fe80::250:56ff:feb9:4f21', mac: '00:50:56:b9:4f:21', key: 'hW6Tz0pLr9cQy3NfUe2BvXk8mJd5GaS1iOoRt7KqYb4', os: 'Ubuntu 20.04.6 LTS', osId: 'ubuntu', kernel: '5.4.0-42-generic',
       version: '#46-Ubuntu SMP Fri Jul 10 00:24:02 UTC 2020', disk: '80G',
       others: [], services: [['mysql', 113, '/nonexistent', '/bin/false']],
       past: ['ls /srv/app', 'mysql -u app -pYaz2024 depo', 'docker ps'],
       user: { name: 'svc-web', uid: 1001, sudo: false, groups: [[1001, 'svc-web'], [998, 'docker']] },
       procs: [proc('root', 1, '?', '/sbin/init', '0.0', '0.5'), proc('root', 655, '?', 'sshd: /usr/sbin/sshd -D'), proc('root', 803, '?', '/usr/bin/dockerd', '0.3', '3.9'), proc('mysql', 911, '?', '/usr/sbin/mysqld', '0.7', '9.2'), proc('svc-web', 1204, '?', 'node /srv/app/server.js', '0.4', '4.1')],
-      socks: [['tcp', '0.0.0.0', 22, 'sshd', 655], ['tcp', '0.0.0.0', 8080, 'node', 1204], ['tcp', '127.0.0.1', 3306, 'mysqld', 911]]
+      socks: [['tcp', '0.0.0.0', 22, 'sshd', 655], ['tcp', '0.0.0.0', 8080, 'node', 1204, 18], ['tcp', '127.0.0.1', 3306, 'mysqld', 911, 22]]
     }
   };
   const SERVICE = { 22: 'ssh', 80: 'http', 68: 'bootpc', 3306: 'mysql', 8080: 'http-alt', 51544: '51544' };
@@ -57,8 +57,13 @@
     const passwd = `root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\n` + (m.services || []).map(([n, id, home, sh]) => `${n}:x:${id}:${id}::${home}:${sh}\n`).join('') + [m.user, ...m.others].map(x => `${x.name}:x:${x.uid}:${x.uid}::/home/${x.name}:/bin/bash\n`).join('');
     m.accounts = new Map(passwd.trim().split('\n').map(l => l.split(':')).map(([name, , uid, gid, , home, shell]) => [name, { uid: +uid, gid: +gid, home, shell }]));
     add('/etc/passwd', passwd);
+    add('/etc/sudoers', 'root\tALL=(ALL:ALL) ALL\n%sudo\tALL=(ALL:ALL) NOPASSWD: ALL\n', { mode: 0o440 });
+    // Üyelik satır sonunda yazar; kendi ana grubunda kullanıcı ayrıca yazılmaz
+    const groups = new Map([[0, 'root'], [1, 'daemon'], [4, 'adm'], [27, 'sudo'], [33, 'www-data'], [65534, 'nogroup'], ...(m.services || []).map(([n, id]) => [id, n]), ...m.user.groups, ...m.others.map(x => [x.uid, x.name])]);
+    add('/etc/group', [...groups].sort((a, b) => a[0] - b[0]).map(([id, n]) => `${n}:x:${id}:${n !== u && m.user.groups.some(g => g[0] === id) ? u : ''}\n`).join(''));
     m.others.forEach(x => add('/home/' + x.name, null, { owner: x.name, group: x.name, mode: 0o700 }));
     add('/etc/shadow', 'root:*:20000:0:99999:7:::\n', { mode: 0o640, group: 'shadow' });
+    if (m.socks.some(x => x[3] === 'nginx')) add('/var/www/html/index.nginx-debian.html', '<!DOCTYPE html>\n<title>Welcome to nginx!</title>\n<h1>Welcome to nginx!</h1>\n');
     add('/proc/version', `Linux version ${m.kernel} ${m.version}\n`);
     add('/var/log/auth.log', `Nov  3 09:12:01 ${m.host} sshd[1311]: Accepted publickey for ${u} from ${PEER} port 51544 ssh2\n`, { mode: 0o640, group: 'adm' });
     add('/var/log/syslog', `Nov  3 09:10:22 ${m.host} kernel: Linux version ${m.kernel}\nNov  3 09:10:31 ${m.host} systemd[1]: Started OpenBSD Secure Shell server.\n`, { mode: 0o640, group: 'adm' });
@@ -444,7 +449,7 @@
   }
 
   /* ---------- Komutlar ---------- */
-  const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
+  const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'pgrep', 'set', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
   const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
   // GNU ls gibi hep yukarı yuvarlar: 5140K -> 5.1M
   const human = b => { let u = 0; while (b >= 1024 && u < 4) { b /= 1024; u++; } return !u ? String(b) : (b <= 9.9 ? (Math.ceil(b * 10) / 10).toFixed(1) : Math.ceil(b)) + ' KMGT'[u]; };
@@ -466,8 +471,10 @@
     return l;
   };
   const socketRows = (sh, f) => {
-    const rows = sh.m.socks.map(([p, a, port, name, pid]) => ({ p, state: p === 'udp' ? 'UNCONN' : 'LISTEN', a, port, pa: '0.0.0.0', pp: '*', name, pid }));
-    rows.push({ p: 'tcp', state: 'ESTAB', a: sh.m.ip, port: 22, pa: sh.peer, pp: 51544, name: 'sshd', pid: 1309 });
+    // held: soketi açık tutan process'ler ([pid, fd]). nginx'te worker, soketi master'dan devralır.
+    const rows = sh.m.socks.map(([p, a, port, name, pid, fd = 3, more = []]) => ({ p, state: p === 'udp' ? 'UNCONN' : 'LISTEN', a, port, pa: '0.0.0.0', pp: '*', name, pid, held: [[pid, fd], ...more], queue: p === 'udp' ? 0 : { sshd: 128, mysqld: 151 }[name] || 511 }));
+    rows.push({ p: 'tcp', state: 'ESTAB', a: sh.m.ip, port: 22, pa: sh.peer, pp: 51544, name: 'sshd', pid: 1309, held: [[1309, 4]], queue: 0 });
+    rows.sort((a, b) => (b.p === 'udp') - (a.p === 'udp'));
     const both = !f.has('t') && !f.has('u');
     return rows.filter(r => (both || f.has(r.p[0])) && (f.has('a') || (f.has('l') ? r.state !== 'ESTAB' : r.state === 'ESTAB')))
       .map(r => { const o = sh.m.procs.find(x => x.pid === r.pid); return { ...r, see: sh.user === 'root' || (o && o.user === sh.user) }; });
@@ -539,7 +546,12 @@
       sh.s.prev = sh.cwd; sh.s.cwd = sh.abs(p); sh.vars.OLDPWD = sh.s.prev; sh.vars.PWD = sh.cwd;
       return out;
     },
-    pwd: sh => sh.cwd + '\n',
+    // bash yerleşiği: fazladan kelimeyi yok sayar, yalnızca -L ve -P tanır
+    pwd(sh, args) {
+      const bad = args.find(a => /^-./.test(a) && a !== '--' && a !== '--help' && !/^-[LP]+$/.test(a));
+      if (bad) throw new ShellError(`bash: pwd: ${bad.startsWith('--') ? '--' : '-' + bad.replace(/^-[LP]*/, '')[0]}: invalid option\npwd: usage: pwd [-LP]`);
+      return sh.cwd + '\n';
+    },
     cat(sh, args, { stdin }) {
       const { f, rest } = opts('cat', args, 'n', { number: 'n' });
       let out = '', err = '';
@@ -555,7 +567,8 @@
       return sh.user + '\n';
     },
     id(sh, args) {
-      const { f, rest } = opts('id', args, 'gGnu', { group: 'g', groups: 'G', name: 'n', user: 'u' });
+      const { f, rest } = opts('id', args, 'agGnu', { group: 'g', groups: 'G', name: 'n', user: 'u' });
+      if (rest.length > 1) { const all = rest.map(u => sh.account(u) ? { out: commands.id(sh, [...args.filter(a => a[0] === '-'), u]) } : { err: `id: '${u}': no such user\n` }), bad = all.some(x => x.err); return { out: all.map(x => x.out || '').join(''), err: all.map(x => x.err || '').join(''), code: bad ? 1 : 0 }; }
       const u = rest[0] || sh.user;
       if (!sh.account(u)) throw new ShellError(`id: '${u}': no such user`);
       const g = sh.groups(u), nm = f.has('n') ? 1 : 0;
@@ -565,17 +578,23 @@
       if (nm) throw new ShellError('id: cannot print only names or real IDs in default format');
       return `uid=${sh.uid(u)}(${u}) gid=${g[0][0]}(${g[0][1]}) groups=${g.map(x => `${x[0]}(${x[1]})`).join(',')}\n`;
     },
-    groups: sh => sh.groups().map(g => g[1]).join(' ') + '\n',
+    groups(sh, args) {
+      const { rest } = opts('groups', args, '', {}), list = u => sh.groups(u).map(g => g[1]).join(' ');
+      if (!rest.length) return list(sh.user) + '\n';
+      const no = rest.filter(u => !sh.account(u));
+      return { out: rest.filter(u => sh.account(u)).map(u => `${u} : ${list(u)}\n`).join(''), err: no.map(u => `groups: '${u}': no such user\n`).join(''), code: no.length ? 1 : 0 };
+    },
     hostname(sh, args) {
-      const { f, rest } = opts('hostname', args, 'I', { 'all-ip-addresses': 'I' });
+      const { f, rest } = opts('hostname', args, 'Isfi', { 'all-ip-addresses': 'I', short: 's', fqdn: 'f', long: 'f', 'ip-address': 'i' });
       if (rest.length) throw new ShellError(sh.user === 'root' ? 'Simülasyon: hostname değiştirme desteklenmiyor.' : 'hostname: you must be root to change the host name');
-      return f.has('I') ? sh.m.ip + ' \n' : sh.m.host + '\n';
+      return f.has('I') ? sh.m.ip + ' \n' : f.has('i') ? '127.0.1.1\n' : sh.m.host + '\n';
     },
     uname(sh, args) {
-      const { f, rest } = opts('uname', args, 'asnrvmo', { all: 'a', 'kernel-name': 's', nodename: 'n', 'kernel-release': 'r', 'kernel-version': 'v', machine: 'm', 'operating-system': 'o' });
+      const { f, rest } = opts('uname', args, 'asnrvmpio', { processor: 'p', 'hardware-platform': 'i', all: 'a', 'kernel-name': 's', nodename: 'n', 'kernel-release': 'r', 'kernel-version': 'v', machine: 'm', 'operating-system': 'o' });
       if (rest.length) throw new ShellError(`uname: extra operand '${rest[0]}'\nTry 'uname --help' for more information.`);
-      const v = { s: 'Linux', n: sh.m.host, r: sh.m.kernel, v: sh.m.version, m: 'x86_64', o: 'GNU/Linux' };
-      return Object.keys(v).filter(k => f.has('a') || f.has(k) || (!f.size && k === 's')).map(k => v[k]).join(' ') + '\n';
+      const v = { s: 'Linux', n: sh.m.host, r: sh.m.kernel, v: sh.m.version, m: 'x86_64', p: 'unknown', i: 'unknown', o: 'GNU/Linux' };
+      // -a, bilinmeyen -p ve -i alanlarını atlar
+      return Object.keys(v).filter(k => (f.has('a') ? v[k] !== 'unknown' : f.has(k)) || (!f.size && k === 's')).map(k => v[k]).join(' ') + '\n';
     },
     man(sh, args, { tty, res }) {
       if (args[0] === '-k' || args[0] === '--apropos') return commands.apropos(sh, args.slice(1));
@@ -624,6 +643,8 @@
       return { out: t ? t + '\n' : '', err: miss.map(w => `${w}: nothing appropriate.\n`).join(''), code: miss.length ? 16 : 0 };
     },
     env(sh, args) {
+      // env ADI bir komut arar, değişken göstermez
+      if (args.length && !/^-|=/.test(args[0]) && !commands[args[0]]) throw Object.assign(new ShellError(`env: '${args[0]}': No such file or directory`), { code: 127 });
       if (args.length) throw new ShellError('Simülasyon: env burada yalnızca değişkenleri listeler.');
       return [...sh.s.exported].filter(k => k in sh.vars).map(k => `${k}=${sh.vars[k]}\n`).join('');
     },
@@ -637,59 +658,111 @@
       args.forEach(a => { const eq = a.indexOf('='), k = eq < 0 ? a : a.slice(0, eq); if (!/^[A-Za-z_]\w*$/.test(k)) throw new ShellError(`bash: export: \`${a}': not a valid identifier`); if (eq >= 0) sh.vars[k] = a.slice(eq + 1); sh.s.exported.add(k); });
     },
     ps(sh, args) {
-      const a = args.join('').replace(/-/g, ''), bad = a.replace(/[auxef]/g, '');
+      // -u root / -U root: yalnızca o kullanıcının process'leri
+      const who = [];
+      args = args.flatMap((x, i) => /^-[a-zA-Z]*[uU]$/.test(x) && args[i + 1] && args[i + 1][0] !== '-' ? (who.push(args[i + 1]), x.length > 2 ? [x.slice(0, -1)] : []) : /^-[a-zA-Z]*[uU]$/.test(args[i - 1] || '') && x[0] !== '-' ? [] : [x]);
+      const real = n => n === 'root' || procs(sh).some(p => p.user === n) || [sh.m.user, ...sh.m.others].some(x => x.name === n) || (sh.m.services || []).some(x => x[0] === n);
+      if (who.length && !who.every(real)) throw new ShellError('error: user name does not exist');
+      const a = args.join('').replace(/-/g, ''), bad = a.replace(/[auxefA]/g, '');
       if (bad) throw new ShellError(`error: unsupported option '${bad}' (Simülasyon: ps, ps aux ve ps -ef çalışır.)`);
-      const dash = args.some(x => x[0] === '-'), full = a.includes('u') && !dash, every = dash ? a.includes('e') || a.includes('x') : a.includes('x');
+      // ps -aux da ps aux gibi okunur. x tek başına yalnızca kendi process'lerini ekler, a ile birlikte hepsini
+      const dash = args.some(x => x[0] === '-') && !/^[aux]*x[aux]*$/.test(a), full = a.includes('u') && !dash, every = dash ? /[eA]/.test(a) : /a/.test(a) && /x/.test(a);
       const me = procs(sh).concat(proc(sh.user, 1477, 'pts/0', ['ps', ...args].join(' ')));
-      const list = me.filter(p => every || (a.includes('a') ? p.tty !== '?' : p.tty !== '?' && p.user === sh.user));
-      if (full) return 'USER         PID %CPU %MEM TTY      STAT START   TIME COMMAND\n' + list.map(p => `${p.user.padEnd(9)} ${String(p.pid).padStart(6)}  ${p.cpu}  ${p.mem} ${p.tty.padEnd(8)} ${p.cmd.startsWith('ps') ? 'R+  ' : 'Ss  '} 09:10   0:00 ${p.cmd}\n`).join('');
-      if (dash && a.includes('f')) return 'UID          PID    PPID  C STIME TTY          TIME CMD\n' + list.map(p => `${p.user.padEnd(9)} ${String(p.pid).padStart(6)} ${String(p.pid === 1 ? 0 : p.cmd.startsWith('ps') ? 1311 : 1).padStart(7)}  0 09:10 ${p.tty.padEnd(8)} 00:00:00 ${p.cmd}\n`).join('');
+      const list = me.filter(p => who.length ? who.includes(p.user) : every || (a.includes('a') ? p.tty !== '?' : p.user === sh.user && (a.includes('x') || p.tty === 'pts/0')));
+      // VSZ ve RSS sütunları yok: satırlar dar terminalde kırılmasın
+      if (full) return 'USER         PID %CPU %MEM TTY      STAT START   TIME COMMAND\n' + list.map(p => {
+        const stat = p.cmd.startsWith('ps') ? 'R+' : /worker/.test(p.cmd) ? 'S' : 'Ss';
+        return `${p.user.padEnd(8)} ${String(p.pid).padStart(7)} ${p.cpu.padStart(4)} ${p.mem.padStart(4)} ${p.tty.padEnd(8)} ${stat.padEnd(4)} 09:10   0:00 ${p.cmd}\n`;
+      }).join('');
+      if ((dash || who.length) && a.includes('f')) return 'UID          PID    PPID  C STIME TTY          TIME CMD\n' + list.map(p => `${p.user.padEnd(9)} ${String(p.pid).padStart(6)} ${String(p.pid === 1 ? 0 : p.cmd.startsWith('ps') ? 1311 : p.pid === 902 ? 901 : 1).padStart(7)}  0 09:10 ${p.tty.padEnd(8)} 00:00:00 ${p.cmd}\n`).join('');
       return '    PID TTY          TIME CMD\n' + list.map(p => `${String(p.pid).padStart(7)} ${p.tty.padEnd(8)} 00:00:00 ${p.cmd.replace(/^-/, '').split(' ')[0].split('/').pop().replace(':', '')}\n`).join('');
     },
-    who: sh => sh.m.others.concat({ name: sh.m.user.name, tty: 'pts/0', at: '09:12', from: sh.peer }).map(x => `${x.name.padEnd(8)} ${x.tty.padEnd(12)} 2026-11-03 ${x.at} (${x.from})\n`).join(''),
+    who(sh, args) {
+      const { f, rest } = opts('who', args, 'mHqubs', { heading: 'H', count: 'q', users: 'u', boot: 'b', short: 's' });
+      if (rest.length > 2) throw new ShellError(`who: extra operand '${rest[2]}'\nTry 'who --help' for more information.`);
+      if (rest.length === 1) throw new ShellError(`who: ${rest[0]}: No such file or directory`);
+      // İki sözcük (who am i) -m demektir: yalnızca bu terminalin oturumu
+      const me = { name: sh.m.user.name, tty: 'pts/0', at: '09:12', from: sh.peer }, all = f.has('m') || rest.length === 2 ? [me] : sh.m.others.concat(me);
+      if (f.has('q')) return all.map(x => x.name).join(' ') + `\n# users=${all.length}\n`;
+      const row = (n, t, d, u, c) => `${n.padEnd(8)} ${t.padEnd(12)} ${d.padEnd(16)}${f.has('u') ? u : ''} ${c}`.trimEnd() + '\n';
+      return (f.has('H') ? row('NAME', 'LINE', 'TIME', ' IDLE          PID', 'COMMENT') : '') + (f.has('b') ? row('', 'system boot', '2026-11-03 09:10', '', '') : '') +
+        (f.has('b') && !f.has('u') ? '' : all.map((x, i) => row(x.name, x.tty, '2026-11-03 ' + x.at, '   .   ' + String(1290 + i * 21).padStart(11), `(${x.from})`)).join(''));
+    },
     ip(sh, args) {
-      const a = args.filter(x => x[0] !== '-'), o = a[0], m = sh.m;
+      const m = sh.m, flags = args.filter(x => x[0] === '-').map(x => x.replace(/^-+/, '')), a = args.filter(x => x[0] !== '-'), o = a[0];
+      const bad = flags.find(x => !/^(4|6|c|color|br|brief|o|oneline)$/.test(x));
+      if (bad === 'o' || bad === 'oneline') throw new ShellError('Simülasyon: ip -o gerçek Linux\'ta var, burada henüz yok.');
+      if (bad) throw Object.assign(new ShellError(`Option "-${bad}" is unknown, try "ip -help".`), { code: 255 });
       if (!o) return { out: '', err: help('ip'), code: 255 };
-      const is = w => w.startsWith(o), verb = a[1];
-      if (verb && !['show', 'list', 'sh', 's', 'ls'].includes(verb)) throw new ShellError('Simülasyon: ip burada yalnızca gösterir, ayar değiştirmez.');
-      const dev = a.slice(2).filter(x => x !== 'dev')[0];
-      const lo = i => '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n' + (i ? '    inet 127.0.0.1/8 scope host lo\n       valid_lft forever preferred_lft forever\n' : '');
-      const eth = i => '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000\n    link/ether 00:50:56:b9:1c:7e brd ff:ff:ff:ff:ff:ff\n' + (i ? `    inet ${m.ip}/24 brd ${m.ip.replace(/\d+$/, '255')} scope global eth0\n       valid_lft forever preferred_lft forever\n` : '');
+      const is = w => w.startsWith(o), verb = a[1], brief = flags.some(x => x.startsWith('br')), v4 = !flags.includes('6'), v6 = !flags.includes('4');
+      if (verb && !['show', 'list', 'sh', 's', 'ls', 'l', 'lst'].includes(verb)) throw new ShellError('Simülasyon: ip burada yalnızca gösterir, ayar değiştirmez.');
       if (is('address') || o === 'addr' || is('link')) {
-        const i = !is('link');
+        const dev = a.slice(2).filter(x => x !== 'dev')[0], addr = !is('link');
         if (dev && dev !== 'lo' && dev !== 'eth0') throw new ShellError(`Device "${dev}" does not exist.`);
-        return (dev !== 'eth0' ? lo(i) : '') + (dev !== 'lo' ? eth(i) : '');
+        const life = t => `       valid_lft ${t} preferred_lft ${t}\n`, ever = life('forever');
+        const lease = m.dhcp ? ' dynamic' : '', bcast = m.ip.replace(/\d+$/, '255');
+        const devs = [
+          { n: 'lo', state: 'UNKNOWN', mac: '00:00:00:00:00:00', flags: '<LOOPBACK,UP,LOWER_UP>', v4: '127.0.0.1/8', v6: '::1/128',
+            head: '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000\n', link: '    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n',
+            i4: '    inet 127.0.0.1/8 scope host lo\n' + ever, i6: '    inet6 ::1/128 scope host\n' + ever },
+          { n: 'eth0', state: 'UP', mac: m.mac, flags: '<BROADCAST,MULTICAST,UP,LOWER_UP>', v4: m.ip + '/24', v6: m.ip6 + '/64',
+            head: '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000\n', link: `    link/ether ${m.mac} brd ff:ff:ff:ff:ff:ff\n`,
+            i4: `    inet ${m.ip}/24 brd ${bcast} scope global${lease} eth0\n` + (m.dhcp ? life('85274sec') : ever), i6: `    inet6 ${m.ip6}/64 scope link\n` + ever }
+        ].filter(d => !dev || d.n === dev);
+        if (brief) return devs.map(d => `${d.n.padEnd(16)} ${d.state.padEnd(14)} ${addr ? [v4 && d.v4, v6 && d.v6].filter(Boolean).join(' ') : `${d.mac} ${d.flags}`}\n`).join('');
+        // -4 ve -6 yalnızca o ailenin adreslerini gösterir, MAC satırı da düşer
+        return devs.map(d => d.head + (!addr || v4 && v6 ? d.link : '') + (addr ? (v4 ? d.i4 : '') + (v6 ? d.i6 : '') : '')).join('');
       }
       if (is('route')) { const n = m.ip.replace(/\d+$/, ''); return `default via ${n}1 dev eth0\n${n}0/24 dev eth0 proto kernel scope link src ${m.ip}\n`; }
       throw new ShellError(`Object "${o}" is unknown, try "ip help".`);
     },
     ifconfig(sh, args) {
       const m = sh.m, x = args[0];
+      if (args.length > 1) throw new ShellError('Simülasyon: ifconfig burada yalnızca gösterir, ayar değiştirmez.');
       if (x && x !== 'lo' && x !== 'eth0' && x !== '-a') throw new ShellError(`${x}: error fetching interface information: Device not found`);
-      return (x !== 'lo' ? `eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500\n        inet ${m.ip}  netmask 255.255.255.0  broadcast ${m.ip.replace(/\d+$/, '255')}\n        ether 00:50:56:b9:1c:7e  txqueuelen 1000  (Ethernet)\n` : '') + (x !== 'eth0' ? `${x ? '' : '\n'}lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536\n        inet 127.0.0.1  netmask 255.0.0.0\n        loop  txqueuelen 1000  (Local Loopback)\n` : '');
+      return (x !== 'lo' ? `eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500\n        inet ${m.ip}  netmask 255.255.255.0  broadcast ${m.ip.replace(/\d+$/, '255')}\n        inet6 ${m.ip6}  prefixlen 64  scopeid 0x20<link>\n        ether ${m.mac}  txqueuelen 1000  (Ethernet)\n` : '') + (x !== 'eth0' ? `${x === 'lo' ? '' : '\n'}lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536\n        inet 127.0.0.1  netmask 255.0.0.0\n        inet6 ::1  prefixlen 128  scopeid 0x10<host>\n        loop  txqueuelen 1000  (Local Loopback)\n` : '');
     },
     ss(sh, args) {
-      const { f } = opts('ss', args, 'latunp', SOCK_LONG), rows = socketRows(sh, f);
-      return `Netid State   Local Address:Port      Peer Address:Port${f.has('p') ? '  Process' : ''}\n` + rows.map(r => `${r.p}   ${r.state.padEnd(7)} ${`${r.a}:${port(f, r.port)}`.padEnd(23)} ${`${r.pa}:${port(f, r.pp)}`.padEnd(17)}${f.has('p') && r.see ? `  users:(("${r.name}",pid=${r.pid}))` : ''}`.trimEnd() + '\n').join('');
+      const later = args.filter(a => /^-\w+$/.test(a)).join('').match(/[HeimoOrsxw06Zz]/);
+      if (later) throw new ShellError(`Simülasyon: ss -${later[0]} gerçek Linux'ta var, burada henüz yok.`);
+      const { f, rest } = opts('ss', args, 'latunp4', SOCK_LONG);
+      if (rest.length) throw new ShellError('Simülasyon: ss süzgeçleri burada henüz yok. Çıktıyı grep ile süzebilirsin.');
+      // Tek protokol istenince gerçek ss gibi Netid sütunu düşer
+      const pair = (v, l, r) => { const i = v.lastIndexOf(':'); return v.slice(0, i).padStart(l) + ':' + v.slice(i + 1).padEnd(r); };
+      const rows = socketRows(sh, f), net = f.has('t') === f.has('u'), row = (n, st, r, q, a, p, x) => `${net ? n.padEnd(6) : ''}${st.padEnd(7)} ${r.padEnd(6)} ${q.padEnd(6)} ${pair(a, 15, 6)}${pair(p, 14, 6)}${x ? ' ' + x : ''}`.trimEnd() + '\n';
+      return row('Netid', 'State', 'Recv-Q', 'Send-Q', 'Local Address:Port', 'Peer Address:Port', f.has('p') ? 'Process' : '') +
+        rows.map(r => row(r.p, r.state, '0', String(r.queue), `${r.a}:${port(f, r.port)}`, `${r.pa}:${port(f, r.pp)}`, f.has('p') && r.see ? `users:(${r.held.map(([pid, fd]) => `("${r.name}",pid=${pid},fd=${fd})`).join(',')})` : '')).join('');
     },
     netstat(sh, args) {
-      const { f } = opts('netstat', args, 'latunp', SOCK_LONG), rows = socketRows(sh, f);
-      return `Active Internet connections (${f.has('a') ? 'servers and established' : f.has('l') ? 'only servers' : 'w/o servers'})\nProto Recv-Q Send-Q Local Address           Foreign Address         State${f.has('p') ? '       PID/Program name' : ''}\n` + rows.map(r => `${r.p}        0      0 ${`${r.a}:${port(f, r.port)}`.padEnd(23)} ${`${r.pa}:${port(f, r.pp)}`.padEnd(23)} ${(r.state === 'ESTAB' ? 'ESTABLISHED' : r.state === 'LISTEN' ? 'LISTEN' : '').padEnd(11)}${f.has('p') ? ` ${r.see ? `${r.pid}/${r.name}` : '-'}` : ''}`.trimEnd() + '\n').join('');
+      const later = args.filter(a => /^-\w+$/.test(a)).join('').match(/[reisgcW]/);
+      if (later) throw new ShellError(`Simülasyon: netstat -${later[0]} gerçek Linux'ta var, burada henüz yok.`);
+      const { f } = opts('netstat', args, 'latunp4', SOCK_LONG), rows = socketRows(sh, f);
+      const note = f.has('p') && sh.user !== 'root' ? '(Not all processes could be identified, non-owned process info\n will not be shown, you would have to be root to see it all.)\n' : '';
+      return `${note}Active Internet connections (${f.has('a') ? 'servers and established' : f.has('l') ? 'only servers' : 'w/o servers'})\nProto Recv-Q Send-Q Local Address           Foreign Address         State${f.has('p') ? '       PID/Program name' : ''}\n` + rows.map(r => `${r.p}        0      0 ${`${r.a}:${port(f, r.port)}`.padEnd(23)} ${`${r.pa}:${port(f, r.pp)}`.padEnd(23)} ${(r.state === 'ESTAB' ? 'ESTABLISHED' : r.state === 'LISTEN' ? 'LISTEN' : '').padEnd(11)}${f.has('p') ? ` ${r.see ? `${r.held[r.held.length - 1][0]}/${r.name}` : '-'}` : ''}`.trimEnd() + '\n').join('');
     },
     lsblk: sh => `NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS\nsda      8:0    0  ${sh.m.disk}  0 disk\n├─sda1   8:1    0  ${parseInt(sh.m.disk) - 1}G  0 part /\n└─sda2   8:2    0    1G  0 part [SWAP]\nsr0     11:0    1 1024M  0 rom\n`,
     lsusb: () => 'Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub\nBus 002 Device 001: ID 1d6b:0001 Linux Foundation 1.1 root hub\nBus 002 Device 002: ID 0e0f:0003 VMware, Inc. Virtual Mouse\n',
     lspci: () => '00:00.0 Host bridge: Intel Corporation 440BX/ZX/DX - 82443BX/ZX/DX Host bridge (rev 01)\n00:0f.0 VGA compatible controller: VMware SVGA II Adapter\n02:01.0 Ethernet controller: Intel Corporation 82545EM Gigabit Ethernet Controller (Copper) (rev 01)\n',
     lsof(sh, args) {
+      // -i isteğe bağlı bir adres alır: -i :80, -i TCP, -i TCP:22
+      const at = args.findIndex(a => /^-[nP]*i/.test(a)); let want = '';
+      if (at >= 0) { want = args[at].replace(/^-[nP]*i[nP]*/, ''); if (!want && args[at + 1] && args[at + 1][0] !== '-') { want = args[at + 1]; args = args.filter((_, i) => i !== at + 1); } else if (want) args = args.map((a, i) => i === at ? '-i' : a); }
       const { f } = opts('lsof', args, 'inP');
-      if (f.has('i')) { const r = socketRows(sh, new Set(['a'])).filter(x => x.see); return r.length ? 'COMMAND    PID NODE NAME\n' + r.map(x => `${x.name.padEnd(8)} ${String(x.pid).padStart(5)}  ${x.p.toUpperCase()} ${x.a}:${f.has('P') ? x.port : SERVICE[x.port] || x.port}${x.state === 'LISTEN' ? ' (LISTEN)' : ''}\n`).join('') : { out: '', code: 1 }; }
+      if (f.has('i')) {
+        const [, proto, num] = want.match(/^(tcp|udp)?(?::(\w+))?$/i) || [];
+        if (want && !proto && !num) throw new ShellError(`lsof: unacceptable Internet address in: -i ${want}`);
+        const list = socketRows(sh, new Set(['a'])).filter(x => x.see && (!proto || x.p === proto.toLowerCase()) && (!num || String(x.port) === num || SERVICE[x.port] === num)).flatMap(x => x.held.map(([pid, fd]) => ({ ...x, pid, fd, node: 20000 + x.pid * 7 }))).sort((a, b) => a.pid - b.pid);
+        const name = x => f.has('P') ? x : SERVICE[x] || x, host = a => a === '0.0.0.0' ? '*' : a === '127.0.0.1' && !f.has('n') ? 'localhost' : a;
+        return list.length ? 'COMMAND   PID     USER   FD   TYPE DEVICE SIZE/OFF NODE NAME\n' + list.map(x => `${x.name.padEnd(8)} ${String(x.pid).padStart(4)} ${((sh.m.procs.find(p => p.pid === x.pid) || {}).user || 'root').padStart(8)} ${(x.fd + 'u').padStart(4)}   IPv4  ${x.node}      0t0  ${x.p.toUpperCase()} ${host(x.a)}:${name(x.port)}${x.state === 'ESTAB' ? `->${x.pa}:${x.pp} (ESTABLISHED)` : x.state === 'LISTEN' ? ' (LISTEN)' : ''}\n`).join('') : { out: '', code: 1 };
+      }
       return `COMMAND    PID USER     FD   TYPE NAME\nbash      1311 ${sh.m.user.name.padEnd(8)} cwd  DIR  ${sh.cwd}\nbash      1311 ${sh.m.user.name.padEnd(8)} txt  REG  /usr/bin/bash\nbash      1311 ${sh.m.user.name.padEnd(8)} 0u   CHR  /dev/pts/0\n`;
     },
     grep(sh, args, { stdin }) {
-      const odd = args.filter(a => /^-\w+$/.test(a)).join('').match(/[^-ivncEh]/);
-      if (odd && /[abdefoqrsuwxyzABCDFGHILmPRTUVZl]/.test(odd[0])) throw new ShellError(`Simülasyon: grep -${odd[0]} gerçek Linux'ta var, burada henüz yok.`);
-      const { f, rest } = opts('grep', args, 'ivncEh', { 'no-filename': 'h', 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
+      const odd = args.filter(a => /^-\w+$/.test(a)).join('').match(/[^-ivncEhw]/);
+      if (odd && /[abdefoqrsuxyzABCDFGHILmPRTUVZl]/.test(odd[0])) throw new ShellError(`Simülasyon: grep -${odd[0]} gerçek Linux'ta var, burada henüz yok.`);
+      const { f, rest } = opts('grep', args, 'ivncEhw', { 'word-regexp': 'w', 'no-filename': 'h', 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c' });
       if (!rest.length) throw new ShellError("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.");
-      let re; try { re = new RegExp(grepPattern(rest[0], f.has('E')), f.has('i') ? 'i' : ''); } catch (e) { throw e instanceof ShellError ? e : new ShellError('grep: Invalid regular expression'); }
+      let re; try { re = new RegExp((p => f.has('w') ? `(?<!\\w)(?:${p})(?!\\w)` : p)(grepPattern(rest[0], f.has('E'))), f.has('i') ? 'i' : ''); } catch (e) { throw e instanceof ShellError ? e : new ShellError('grep: Invalid regular expression'); }
       const files = rest.slice(1); let hits = 0, out = '';
       inputs(sh, 'grep', files, stdin).forEach((t, k) => {
         const pre = files.length > 1 && !f.has('h') ? files[k] + ':' : '', m = lines(t).map((l, i) => [l, i + 1]).filter(([l]) => re.test(l) !== f.has('v'));
@@ -727,14 +800,15 @@
       if (port !== '22') fail(`ssh: connect to host ${host} port ${port}: Connection refused`);
       user = user || sh.user;
       if (user !== MACHINES[id].user.name) fail(`${user}@${host}: Permission denied (publickey,password).`);
+      const known = sh.known || (sh.known = new Set()), first = !known.has(host); known.add(host);
       sh.connect(id);
       if (cmd.length) { const at = sh.outer; try { return sh.exec(cmd, null, false, { ran: [] }); } finally { while (sh.outer && sh.outer !== at) sh.disconnect(); sh.disconnect(); } }
-      return `(Simülasyon: parola ve ilk bağlantıdaki parmak izi onayı atlandı.)\nWelcome to ${sh.m.os} (GNU/Linux ${sh.m.kernel} x86_64)\n`;
+      return (first ? `The authenticity of host '${host} (${sh.m.ip})' can't be established.\nED25519 key fingerprint is SHA256:${sh.m.key}.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? yes\nWarning: Permanently added '${host}' (ED25519) to the list of known hosts.\n` : '') + `(Simülasyon: ${first ? 'yes senin yerine yazıldı, ' : ''}parola sorulmadı.)\nWelcome to ${sh.m.os} (GNU/Linux ${sh.m.kernel} x86_64)\n`;
     },
     curl: () => { throw new ShellError('curl: Simülasyonda ağ yok. "curl -h" ve "man curl" çalışır.'); },
     sudo(sh, args, ctx) {
       const u = sh.user, ok = u === 'root' || sh.m.user.sudo;
-      let user = 'root', mode = '', i = 0;
+      let user = 'root', mode = '', i = 0, of = '', quiet = false;
       for (; i < args.length && args[i][0] === '-'; i++) {
         const a = args[i], long = { '--login': 'i', '--shell': 's', '--list': 'l', '--help': 'h' }[a];
         if (a === '--') { i++; break; }
@@ -743,14 +817,22 @@
         if (a.startsWith('--') && a !== '--user') throw new ShellError(`sudo: unrecognized option '${a}'`);
         for (let k = 1; k < a.length; k++) {
           if (a[k] === 'u' || a === '--user') { user = a !== '--user' && a.slice(k + 1) || args[++i]; if (!user) throw new ShellError("sudo: option requires an argument -- 'u'"); break; }
+          if (a[k] === 'U') { of = a.slice(k + 1) || args[++i]; if (!of) throw new ShellError("sudo: option requires an argument -- 'U'"); break; }
+          if ('nkv'.includes(a[k])) { quiet = quiet || a[k] !== 'n'; continue; }
           if (!'islh'.includes(a[k])) throw new ShellError(`sudo: invalid option -- '${a[k]}'`);
           mode = a[k];
         }
       }
       const cmd = args.slice(i);
-      if (mode === 'h' || (!mode && !cmd.length)) return help('sudo');
+      if (of && mode !== 'l') throw new ShellError('sudo: the -U option may only be used with the -l option');
+      if (quiet && ok && !mode && !cmd.length) return '';
+      if (mode === 'h' || (!mode && !cmd.length && !quiet)) return help('sudo');
       if (!ok) throw new ShellError(mode === 'l' ? `Sorry, user ${u} may not run sudo on ${sh.m.host}.` : `${u} is not in the sudoers file.`);
-      if (mode === 'l') return `User ${u} may run the following commands on ${sh.m.host}:\n    (ALL : ALL) NOPASSWD: ALL\n`;
+      if (of && !sh.account(of)) throw new ShellError(`sudo: unknown user ${of}`);
+      if (of && of !== 'root' && of !== sh.m.user.name) return `User ${of} is not allowed to run sudo on ${sh.m.host}.\n`;
+      // Komut adı verilirse yalnızca o komutun izinli olup olmadığına bakar
+      if (mode === 'l' && cmd.length) { const n = cmd[0].replace(/^\/usr\/bin\//, ''); return MAN[n] ? `/usr/bin/${[n, ...cmd.slice(1)].join(' ')}\n` : { out: '', err: '', code: 1 }; }
+      if (mode === 'l') return `User ${of || u} may run the following commands on ${sh.m.host}:\n    (ALL : ALL) NOPASSWD: ALL\n`;
       const acc = sh.account(user);
       if (!acc) throw new ShellError(`sudo: unknown user ${user}`);
       if (mode && !/bash$/.test(acc.shell)) throw new ShellError('This account is currently not available.');

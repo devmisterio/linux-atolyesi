@@ -78,8 +78,6 @@ h1 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.25; color: var
 .teach dd { margin: 0; }
 .teach table { border-collapse: collapse; margin: 0 0 12px; }
 .teach td { padding: 3px 18px 3px 0; vertical-align: top; }
-.teach .uses td { padding-block: 5px; vertical-align: middle; }
-.ico { display: block; stroke: #17181b; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .fig { margin: 0 0 14px; }
 .pic { position: relative; display: block; overflow: hidden; clip-path: var(--cut); }
 .banner:has(.scene) { position: relative; overflow: hidden; }
