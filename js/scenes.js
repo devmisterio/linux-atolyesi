@@ -844,9 +844,9 @@
     cd: scene('cd', 1520, 330, k => {
       const { rect } = k, DARK = '#24242a', HOT = '#b4472f', X = 585, ROWS = [62, 104], ENTER = 2.6, THERE = 4.6, END = 9.3, E = 'animation-timing-function:ease-in-out';
       const { line } = crt(k, X, ROWS, END, 24, DARK, HOT), dir = d => ['ogrenci@atolye:', [d], '$'];
-      const screen = line(0, dir('~'), 'cd /etc', 0, 1.4, ENTER) + line(1, dir('/etc'), '', THERE, END, END);
+      const screen = line(0, dir('~'), 'cd /srv', 0, 1.4, ENTER) + line(1, dir('/srv'), '', THERE, END, END);
       const plate = (x, y, w, h, t, size, spans) => label(x + w / 2, y + h / 2 + size * .33, size, DARK, t, 'text-anchor="middle" font-weight="700"') + k.show(spans, `<g fill="none" stroke="${HOT}" stroke-width="4.500">${rect(x, y, w, h, 0, 6)}</g>`);
-      const plates = plate(184, 85, 107, 39, '~', 40, [[0, ENTER], [END, CYCLE]]) + plate(1305, 53, 107, 39, '/etc', 29, [[THERE, END]]);
+      const plates = plate(184, 85, 107, 39, '~', 40, [[0, ENTER], [END, CYCLE]]) + plate(1305, 53, 107, 39, '/srv', 29, [[THERE, END]]);
 
       // Yolculuk: kalkarken öne eğilir, yolda sekerek gider, varınca durur
       const to = (x, y = 0, a = 0, o = 1) => `transform-origin:450px 295px;transform:translate(${x}px,${y}px) rotate(${a}deg);opacity:${o};${E}`, GO = 585;
@@ -1010,7 +1010,7 @@
       }).join('');
       const X = 470, DARK = '#24242a', HOT = '#b4472f', put = (t, from, step, end) => [...t].map((c, i) => c === ' ' ? '' : k.show([[from + i * step, end]], label(X + i * 17.4, 266, 29, i || t[0] !== '$' ? DARK : HOT, c, 'font-weight="700"'))).join('');
       const note = (t, from, end, x) => k.show([[from, end]], label(x, 265, 21, '#7d7362', t, 'font-weight="600"'));
-      const keys = put('$ man ls', .5, .14, OPEN) + put('↓', 3.1, 0, 6.1) + note('aşağı in', 3.1, 6.1, 505) + put('/list', FIND, .15, QUIT - .2) + note('kelimeyi ara', HIT, QUIT - .2, 575) + put('q', QUIT - .1, 0, SHUT + .4) + note('çık', QUIT - .1, SHUT + .4, 505);
+      const keys = put('$ man ??', .5, .14, OPEN) + put('↓', 3.1, 0, 6.1) + note('aşağı in', 3.1, 6.1, 505) + put('/list', FIND, .15, QUIT - .2) + note('kelimeyi ara', HIT, QUIT - .2, 575) + put('q', QUIT - .1, 0, SHUT + .4) + note('çık', QUIT - .1, SHUT + .4, 505);
       const dust = k.show([[SHUT - .1, SHUT + .5]], [420, 700, 860, 1060].map(x => `<ellipse cx="${x}" cy="110" rx="70" ry="26" fill="#e9f0e4" opacity=".28"/>`).join(''));
       return boards + dust + keys + blink(k, [[320, 176.5, 8.5], [348.5, 175, 8]], '#c9c6c2', [1.4, 4.1, 7.6]) + blink(k, [[1199, 203, 5], [1220, 207, 6]], CAT, [.6, 3.3, 5.9, 8.9]);
     }),
