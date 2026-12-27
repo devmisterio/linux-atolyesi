@@ -219,9 +219,44 @@ t('-h her araçta gerçekteki gibi davranır', () => {
   assert.match(sh('grep o /etc/hostname /etc/hosts').out, /^\/etc\/host/); assert.doesNotMatch(sh('grep -h o /etc/hostname /etc/hosts').out, /\/etc/);
   assert.match(sh('cd -h').err, /^bash: cd: -h: invalid option/); assert.equal(sh('cd /etc', 'cd -').s.cwd, '/home/ogrenci');
 });
+t('kök dizin gerçek sistemdeki gibi: bağlantılar, aygıtlar, /proc', () => {
+  assert.match(sh('ls -l /').out, /^lrwxrwxrwx 1 root root +7 .* bin -> usr\/bin$/m); assert.match(sh('ls -l /').out, /^dr-xr-xr-x 2 root root +0 .* proc$/m);
+  assert.match(sh('ls -l /bin').out, /^lrwxrwxrwx .* \/bin -> usr\/bin\n$/); assert.equal(sh('ls /bin').out, sh('ls /usr/bin').out); assert.equal(sh('ls -l /bin/').out, sh('ls -l /usr/bin').out);
+  assert(sh('ls /bin').out.split(/\s+/).includes('bash')); assert(!sh('ls /bin').out.split(/\s+/).includes('cd')); assert.equal(sh('cd /bin', 'pwd').out, '/bin\n');
+  sh('ls /bin').out.trim().split(/\s+/).forEach(c => assert.equal(sh('which ' + c).out, `/usr/bin/${c}\n`)); assert.equal(new Shell('depo').run('which docker').out, '/usr/bin/docker\n'); assert.equal(sh('which docker cd').code, 1);
+  assert.match(sh('ls -l /dev').out, /^crw-rw-rw- 1 root root 1, 3 .* null$/m); assert.match(sh('ls -l /dev/sda').out, /^brw-rw---- 1 root disk 8, 0 /); assert.match(sh('cat /dev/sda').err, /Permission denied/); assert.equal(sh('cat /dev/null').out, '');
+  assert.match(sh('cat /proc/688/status').out, /^Name:\tsshd\n/); assert.equal(sh('cat /proc/688/comm').out, 'sshd\n'); assert.match(sh('ls /etc/nginx').out, /nginx\.conf/); assert.match(new Shell('depo').run('ls /etc/nginx').err, /No such file/);
+  assert.equal(new Shell('atolye').complete('ls /bi').line, 'ls /bin/');
+});
+t('dağıtım bilgisi dosyaları', () => {
+  assert.match(sh('ls -l /etc/os-release').out, /^lrwxrwxrwx .* \/etc\/os-release -> \.\.\/usr\/lib\/os-release$/m); assert.equal(sh('cat /etc/os-release').out, sh('cat /usr/lib/os-release').out);
+  assert.match(sh('cat /etc/os-release').out, /^VERSION_CODENAME=bookworm$/m); assert.match(new Shell('depo').run('cat /etc/os-release').out, /^ID=ubuntu\nID_LIKE=debian$/m); assert.equal(sh('cat /etc/debian_version').out, '12.5\n');
+  assert.match(sh('echo x > /etc/os-release').err, /Permission denied/); assert.match(sh('echo x > /bin').err, /Is a directory/); assert.match(sh('lsb_release -a').err, /burada henüz yok/);
+  const st = step('pra-osrelease'), go = l => { const x = start(st); return LAB.context(x, x.run(l)); };
+  ['cat /etc/os-release', 'cat /usr/lib/os-release', 'grep PRETTY /etc/os-release', 'cat /etc/issue'].forEach(l => assert(st.check(go(l)), l));
+  [['cat os-release', /\/etc ile başlat/], ['cat /etc/debian_version', /yalnızca Debian/], ['uname -r', /kernel/], ['ls /etc/os-release', /cat kullan/]].forEach(([l, re]) => { const c = go(l); assert(!st.check(c), l); assert.match(st.wrong(c), re, l); });
+});
+t('kurulu shell\'ler tutarlı', () => {
+  const at = (m, l) => new Shell(m).run(l);
+  assert.match(sh('cat /etc/shells').out, /^# .*\n\/bin\/sh\n[^]*\/usr\/bin\/zsh$/m); assert(!/zsh/.test(at('depo', 'cat /etc/shells').out));
+  assert.match(sh('ls -l /bin/sh').out, / \/bin\/sh -> dash$/m); assert.match(sh('bash --version').out, /5\.2\.15/); assert.match(at('depo', 'bash --version').out, /5\.0\.17/);
+  ['sh', 'zsh'].forEach(l => assert.match(sh(l).err, /bu makinede kurulu/, l)); assert.match(at('depo', 'zsh').err, /command not found/); assert.match(sh('fish').err, /command not found/);
+});
+t('prompt: unset, etkileşimsiz shell ve rapor görevi', () => {
+  const s = new Shell(); s.run('unset PS1'); assert.equal(s.prompt(), ''); assert.equal(sh("bash -c 'echo [$PS1]'").out, '[]\n'); assert.match(sh('unset 1a').err, /not a valid identifier/); assert.match(sh('script').err, /burada henüz yok/);
+  const f = new Shell(); f.run("PS1='\\D{%F}|\\D{%Y-%m-%d}'"); assert.match(f.prompt(), /^(\d{4}-\d\d-\d\d)\|\1$/);
+  const st = step('pra-stamp'), go = l => { const x = start(st); return LAB.context(x, x.run(l)); };
+  ["PS1='\\D{%Y-%m-%d} \\H\\$ '", "export PS1='\\H \\D{%F}> '"].forEach(l => assert(st.check(go(l)), l));
+  [["PS1='\\d \\H '", /yılı yazmaz/], ["PS1='\\D \\H '", /süslü parantezle/], ["PS1='\\D{%d-%m-%Y} \\H '", /istenenden farklı/], ["PS1='\\D{%Y-%m-%d} \\h '", /kısa adı/], ["PS1='\\u '", /tarih ve tam hostname yok/], ['PS1=\\D{%Y-%m-%d}\\H', /tırnak/i], ['date', /bir kez yazar/]].forEach(([l, re]) => { const c = go(l); assert(!st.check(c), l); assert.match(st.wrong(c) || '', re, l); });
+});
+t('Linux\'un Yapısı: hesap listesi görevi', () => {
+  const st = step('pra-accounts'), run = (q, l) => { const x = start(q); let c; l.split('; ').forEach(p => { c = LAB.context(x, x.run(p)); }); return c; };
+  ['cat /etc/passwd', 'cd /etc; cat passwd', 'head /etc/passwd', 'sudo cat /etc/passwd'].forEach(l => assert(st.check(run(st, l)), l));
+  [['cat /etc/shadow', /parola bilgisini/], ['passwd', /parola değiştirir/], ['cat passwd', /\/etc ile başlat/], ['ls /etc', /adını gösterir/], ['cat /etc/hosts', /başka bir dosya/]].forEach(([l, re]) => { const c = run(st, l); assert(!st.check(c), l); assert.match(st.wrong(c), re, l); });
+});
 t('ls -lh boyutları ve total satırını kısaltır', () => {
   assert.match(sh('ls -l').out, /^total 5140\n/); const o = sh('ls -lh').out; assert.match(o, /^total 5\.1M\n/); assert.match(o, / 5\.0M .*yedek\.tar/); assert.match(o, / 4\.0K .*Belgeler/); assert.match(o, / 600 .*rapor/);
-  assert.match(sh('ls -lh /etc').out, /^total 32K\n/); assert.equal(sh('ls -h').out, sh('ls').out);
+  assert.match(sh('ls -lh /etc').out, /^total 44K\n/); assert.equal(sh('ls -h').out, sh('ls').out);
 });
 t('apropos ipuçları hataya göre değişir', () => {
   const st = step('hel-apropos'), run = l => { const s = start(st); return LAB.context(s, s.run(l)); };

@@ -154,6 +154,8 @@ details { margin-bottom: 8px; } summary { color: var(--mute); cursor: pointer; m
   .col { padding: 14px 16px 20px; }
   .fig ol, .fig b { font-size: 13px; } .fig li { padding: 0 3px; }
   .term, .line input { font-size: 16px; }
+  .teach pre { font-size: 13px; }
+  .line { flex-wrap: wrap; }
   .scroll, .term .page, .foot { padding-left: 16px; padding-right: 16px; }
 }
 

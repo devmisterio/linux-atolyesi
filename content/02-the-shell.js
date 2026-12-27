@@ -528,26 +528,26 @@
     lessons: [
       {
         id: 'prompt-description', title: 'Prompt\'u Okumak', kind: 'interactive',
-        end: LAB.fig('prompt-son', 1520, 520, { labels: [['Kullanıcı', 'Kim olduğun', 360], ['Hostname', 'Hangi makine', 660], ['Dizin', 'Nerede olduğun', 926], ['Yetki', '$ ya da #', 1180]] }),
+        end: LAB.fig('prompt-son', 1520, 520, { labels: [['Kullanıcı', 'Kim olduğun', 335], ['Hostname', 'Hangi makine', 645], ['Dizin', 'Nerede olduğun', 913], ['Yetki', '$ ya da #', 1165]] }),
         steps: [
           { id: 'pro-parts',
             alt: { question: '"root@yedek:~#" prompt\'unda ~ hangi dizini gösterir?', options: [
               { t: '/home/yedek', why: 'yedek burada kullanıcı değil, makinenin adı.' },
               { t: '/root', ok: true, why: '~ o anki kullanıcının home dizinidir. Kullanıcı root olduğu için /root.' },
               { t: '/', why: 'Kök dizinde olsaydın prompt\'ta ~ yerine / yazardı.' }] },
-            teach: '<p><b>Prompt</b>, shell\'in "hazırım" deme biçimidir. Bash\'te genellikle şu bilgileri verir:</p><pre>ogrenci@atolye:~$\n│       │      ││\n│       │      │└ yetki:  $ normal kullanıcı, # root\n│       │      └─ dizin:  ~ home dizini\n│       └──────── hostname\n└──────────────── kullanıcı</pre>',
+            teach: '<p><b>Prompt</b>, shell\'in "hazırım" demesidir. Girişte home dizininde başlarsın:</p><pre>ogrenci@atolye:~$\n│       │      ││\n│       │      │└ $ normal, # root\n│       │      └─ dizin, ~ home dizini\n│       └──────── hostname\n└──────────────── kullanıcı</pre>',
             question: '"ayse@web01:/etc$" prompt\'u ne söylüyor?',
             options: [
               { t: 'ayse adlı makinede, web01 kullanıcısıyla, /etc dizininde', why: 'Sıra tersine döndü: @ işaretinden önce kullanıcı, sonra makine gelir.' },
               { t: 'web01 makinesinde, /etc dizininde, normal kullanıcı', ok: true, why: 'Kullanıcı ayse, makine web01, dizin /etc. Sondaki $ root olmadığını söyler.' },
               { t: 'web01 makinesinde, /etc dizininde, root yetkisiyle', why: 'root olsaydı sonda $ yerine # olurdu.' }] },
           { id: 'pro-cd', banner: 'images/cd.jpg',
-            alt: { task: '/var/log dizinine geç. Prompt\'taki dizin değişmeli.', hint: 'cd ve ardından tam yol.', solution: 'cd /var/log',
+            alt: { task: 'Bir servis gece çökmüş. Log\'lara bakmak için /var/log dizinine geç.', hint: 'cd ve ardından tam yol.', solution: 'cd /var/log',
             why: 'Prompt artık /var/log gösteriyor. Yol / ile başladığı için nerede olduğundan bağımsız çalışır.',
             check: c => c.shell.cwd === '/var/log',
             wrong: cdHint },
             teach: '<p>Shell\'de her zaman bir dizinin içindesin. <code>cd &lt;dizin&gt;</code> seni başka bir dizine taşır, prompt da yeni yerini gösterir.</p><p><code>/</code> ile başlayan yol <b>tam yoldur</b>: nerede olursan ol aynı yere gider. <code>/</code> ile başlamayan yol <b>görelidir</b>: bulunduğun dizinden aranır.</p><p>Sunucu incelerken önce buna bak: <code>/etc</code> ayarları, <code>/var/log</code> kayıtları tutar.</p>',
-            task: '/etc dizinine geç ve prompt\'un nasıl değiştiğine bak.',
+            task: 'Bir sunucunun ayar dosyalarını inceleyeceksin. /etc dizinine geç ve prompt\'un nasıl değiştiğine bak.',
             hint: 'cd komutundan sonra gideceğin yolu yaz.', solution: 'cd /etc',
             why: '~ yerine /etc yazıyor. Nerede olduğunu komut çalıştırmadan görebiliyorsun.',
             check: c => c.shell.cwd === '/etc',
@@ -570,7 +570,7 @@
               { t: 'Yetki o komutla sınırlı kalır', ok: true, why: 'Komut bitince yine normal kullanıcısın. Açık unutulan root shell\'de yanlış bir komut çok daha pahalıya patlar.' },
               { t: 'sudo <komut> daha hızlı çalışır', why: 'Konu hız değil, root yetkisinin ne kadar süre açık kaldığı.' }] },
             teach: '<p><b>root</b> sistemin tam yetkili kullanıcısıdır. Sistem ayarını değiştirmek, hesap açmak, servis yönetmek gibi işler root yetkisi ister.</p><p><code>sudo &lt;komut&gt;</code> tek bir komutu root olarak çalıştırır. <code>sudo -i</code> ise root shell açar: çıkana kadar her komut root olarak çalışır.</p><p>Gerçek sistemde sudo genellikle root\'un değil, senin parolanı sorar. Burada sormuyor.</p>',
-            task: 'root shell aç ve prompt\'ta nelerin değiştiğine bak.',
+            task: 'Sunucuda root yetkisiyle birkaç ayar yapacaksın. root shell aç ve prompt\'ta nelerin değiştiğine bak.',
             hint: 'sudo komutuna tek harflik bir seçenek ver. Komut yazmana gerek yok.', solution: 'sudo -i',
             why: 'Kullanıcı root oldu, $ yerine # geldi. sudo -i seni root\'un home dizinine de götürür, yani ~ artık /root demek. # gördüğünde yavaşla: yanlış bir komut bütün sistemi etkiler.',
             check: c => c.shell.user === 'root',
@@ -592,7 +592,7 @@
               { t: 'Makine yeniden başlar', why: 'exit yalnızca bir shell\'i kapatır, sistemi etkilemez.' },
               { t: 'Kendi kullanıcının shell\'ine dönersin', ok: true, why: 'Shell\'ler üst üste açılır, exit en üsttekini kapatır.' }] },
             teach: '<p>Shell\'ler üst üste açılır. <code>sudo -i</code> yazdığında kendi shell\'in kapanmadı, root shell\'in altında bekliyor. Üsttekini kapatınca ona dönersin.</p><p>root işin bitince hemen çık. Açık unutulan root shell\'de yanlış bir komut bütün sistemi etkiler. Bilgisayarının başına geçen biri de root yetkisini hazır bulur.</p>',
-            task: 'root shell\'i kapat ve kendi kullanıcına dön.',
+            task: 'Ayarlar bitti. root shell\'i kapat ve kendi kullanıcına dön.',
             hint: 'Komut, İngilizce "çıkış" tabelasında yazan dört harfli kelime.', solution: 'exit',
             why: 'root shell kapandı ve altında bekleyen kendi shell\'ine döndün. Prompt yine $ ile bitiyor. Boş satırda Ctrl+D de aynı işi yapar.',
             check: c => c.shell.user === 'ogrenci' && c.shell.sessions.length === 1 && c.used('exit', 'logout'),
@@ -644,7 +644,7 @@
             why: '\\d tarihi yazar. Tek tırnak, \\ işaretinin shell tarafından yutulmasını engeller.',
             check: c => /\\d|\\D\{[^}]*%[Ymd]/.test(c.shell.vars.PS1 || ''),
             wrong: c => ps1Hint(c) || /PS1=/.test(c.line) && 'Prompt değişti ama içinde tarih yok. Tarih için \\d ekle.' },
-            teach: '<p>PS1\'i değiştirirsen prompt da değişir. Bash, <b>kaçış dizilerinin</b> yerine bilgiyi koyar:</p><table><tr><td><code>\\u</code></td><td>Kullanıcı</td><td><code>\\h</code></td><td>Hostname</td></tr><tr><td><code>\\w</code></td><td>Çalışma dizini</td><td><code>\\t</code></td><td>Saat, 24 saatlik</td></tr><tr><td><code>\\d</code></td><td>Tarih</td><td><code>\\$</code></td><td>$ veya #</td></tr></table><p>Örnek: <code>PS1=\'\\u:\\w\\$ \'</code>. Tek tırnağı unutursan shell <code>\\</code> işaretlerini siler.</p>',
+            teach: '<p>PS1\'i değiştirirsen prompt da değişir. Bash, <b>kaçış dizilerinin</b> yerine bilgiyi koyar:</p><table><tr><td><code>\\u</code></td><td>Kullanıcı</td><td><code>\\h</code></td><td>Hostname</td></tr><tr><td><code>\\w</code></td><td>Çalışma dizini</td><td><code>\\t</code></td><td>Saat, 24 saatlik</td></tr><tr><td><code>\\d</code></td><td>Tarih, gün ve ay adıyla</td><td><code>\\$</code></td><td>$ veya #</td></tr><tr><td><code>\\D{%Y-%m-%d}</code></td><td>Tarih, yıl-ay-gün</td><td><code>\\H</code></td><td>Tam hostname</td></tr></table><p>Örnek: <code>PS1=\'\\u:\\w\\$ \'</code>. Tek tırnağı unutursan shell <code>\\</code> işaretlerini siler. Prompt\'a renk, hedefin IP adresi veya son komutun başarılı olup olmadığı da eklenebilir.</p>',
             task: 'Prompt\'unu saati gösterecek şekilde değiştir. Geri kalanı sana kalmış.',
             hint: 'PS1=\'...\' biçiminde yaz, eşittirin çevresinde boşluk bırakma. Saat için \\t kullan.', solution: "PS1='[\\t] \\u:\\w\\$ '",
             why: 'Prompt\'ta saat olunca hangi komutu ne zaman çalıştırdığını sonradan görebilirsin. Güvenlik testinde not tutarken işe yarar.',
@@ -672,9 +672,37 @@
             why: 'ssh svc-web@10.10.20.7 satırı, bu ağda ikinci bir sunucu olduğunu söylüyor. Geçmiş silinebilir ya da kapatılabilir, bu yüzden tek kanıt sayılmaz.',
             check: c => c.shows('svc-web@10.10.20.7') && c.used('history', 'cat', 'grep', 'tail', 'head'),
             wrong: histHint },
+          { id: 'pro-record', banner: 'images/film.jpg',
+            alt: { question: 'Müşteri soruyor: "Bu dosyayı okuduğunuzda ekranda ne gördünüz?" Elinde yalnızca .bash_history var. Neyi gösterebilirsin?', options: [
+              { t: 'Hangi komutu yazdığını', ok: true, why: 'Dosyada yalnızca komutlar durur. Ekrana gelen çıktı için oturumu script ile kaydetmiş olman gerekirdi.' },
+              { t: 'Komutun ekrana yazdığı çıktıyı', why: 'Geçmiş, çıktıyı saklamaz. Yalnızca yazdığın satırları tutar.' },
+              { t: 'Komutu ve çıktısını birlikte', why: 'Çıktı bu dosyada yok. Komut satırını gösterebilirsin.' }] },
+            teach: '<p>Sızma testinde ne yaptığını sonradan kanıtlaman gerekir. Elindekiler:</p><ul><li>prompt\'taki tarih ve saat: komut ne zaman yazıldı,</li><li><code>~/.bash_history</code>: hangi komutlar yazıldı,</li><li><code>script</code>: oturumda ekranda görünen her şey. <code>script test.log</code> kaydı başlatır, <code>exit</code> bitirir.</li></ul>',
+            question: 'Yarın bir müşteride teste başlıyorsun. Rapora komutları çıktılarıyla birlikte koyman isteniyor. Ne yaparsın?',
+            options: [
+              { t: 'Test bitince .bash_history dosyasını kopyalarım', why: 'O dosyada çıktılar yok, yalnızca komutlar var.' },
+              { t: 'Teste başlamadan önce script ile kayıt açarım', ok: true, why: 'Kayıt başladıktan sonra ekrana gelen her şey dosyaya yazılır. Dosyada müşteri verisi de olabilir, onu koru.' },
+              { t: 'Test bitince script ile eski oturumu kaydederim', why: 'script geriye dönük çalışmaz. Yalnızca başlatıldıktan sonrasını kaydeder.' }] },
           { id: 'pra-ps1', practice: true, question: 'PS1 içindeki parçaları, ekranda yerlerine geçen değerle eşleştir.',
             pairs: [['\\u', 'mert'], ['\\h', 'web01'], ['\\w', '/var/log'], ['\\t', '14:05:33'], ['\\$', '$ veya #']],
             why: 'Hepsi birleşince mert@web01:/var/log 14:05:33$ gibi bir prompt çıkar. Rapora koyduğun ekran görüntüsünde kim, nerede ve ne zaman sorularını cevaplar.' },
+          { id: 'pra-stamp', practice: true, task: 'Rapora ekran görüntüsü koyacaksın. Prompt\'unda tarih yıl-ay-gün biçiminde görünsün, hostname de tam yazılsın.',
+            hint: 'Tarih için süslü parantez alan kaçış dizisini kullan. Tam hostname, kısa hostname\'in büyük harflisi.', solution: "PS1='\\D{%Y-%m-%d} \\u@\\H:\\w\\$ '",
+            why: 'Tarih yıl-ay-gün olunca satırlar karışmadan sıralanır. \\H alan adını da yazar. Bu makinenin alan adı olmadığı için kısa adla aynı görünüyor.',
+            check: c => /\\D\{%Y-%m-%d\}|\\D\{%F\}/.test(c.shell.vars.PS1 || '') && /\\H/.test(c.shell.vars.PS1 || ''),
+            wrong: c => { const v = c.shell.vars.PS1 || '', l = c.line;
+              if (/PS1=/.test(l) && !/\\/.test(v) && /\\/.test(l)) return ps1Hint(c);
+              if (!/PS1=/.test(l)) return ps1Hint(c);
+              if (/\\d/.test(v)) return '\\d gün ve ay adını yazar, yılı yazmaz. Biçim verebildiğin \\D{...} dizisini kullan.';
+              if (/\\D(?!\{)/.test(v)) return '\\D tek başına çalışmaz. Biçimi hemen ardından süslü parantezle ver.';
+              if (/\\D\{/.test(v) && !/\\D\{(%Y-%m-%d|%F)\}/.test(v)) return 'Tarih biçimi istenenden farklı. Sıra yıl, ay, gün ve aralarında tire var.';
+              if (/\\h/.test(v)) return '\\h yalnızca kısa adı yazar. Tam hostname için büyük harflisi var.';
+              return ps1Hint(c) || (/\\H/.test(v) ? 'Hostname tamam, tarih eksik.' : /\\D/.test(v) ? 'Tarih tamam, tam hostname eksik.' : 'Prompt değişti ama tarih ve tam hostname yok.'); } },
+          { id: 'pra-bare', practice: true, question: 'Web uygulamasındaki bir açıktan hedefte shell açtın. Rapora hangi yetkiyi yazarsın?', output: '$ whoami\nwww-data\n$ hostname\nweb01',
+            options: [
+              { t: 'root yetkisi, çünkü sunucuda komut çalışıyor', why: 'Her kullanıcı komut çalıştırabilir. root olsaydın whoami root yazar, prompt # olurdu.' },
+              { t: 'www-data kullanıcısı, root yetkisi yok', ok: true, why: 'whoami kullanıcıyı söylüyor, $ da normal kullanıcıya uyuyor. www-data genellikle web sunucusunun hesabıdır.' },
+              { t: 'Belirlenemez, çünkü PS1 ayarlı değil', why: 'Prompt eksik olsa da komutlar çalışıyor. whoami sorunun cevabını verdi.' }] },
           { id: 'pra-danger', practice: true, terminal: true, question: 'Üç terminalin açık. Yanlış yazılan bir silme komutu en büyük zararı hangisinde verir?',
             options: [
               { t: 'ogrenci@test:/tmp$', why: 'Normal kullanıcı, adına göre test makinesi ve geçici dizin. Üçünün en az risklisi bu.' },
@@ -704,7 +732,7 @@
       },
       {
         id: 'getting-help', title: 'Yardım Almak', kind: 'interactive',
-        end: LAB.fig('yardim-son', 1520, 550, { labels: [['apropos', 'Adını bilmediğin komutu bulur', 204], ['--help', 'Seçenekleri kısaca hatırlatır', 545], ['man', 'Bütün ayrıntıyı anlatır', 922], ['explain<wbr>shell', 'Uzun komutu parçalara ayırır', 1314]] }),
+        end: LAB.fig('yardim-son', 1520, 550, { labels: [['apropos', 'Adını bilmediğin komutu bulur', 318], ['--help', 'Seçenekleri kısaca hatırlatır', 612], ['man', 'Bütün ayrıntıyı anlatır', 908], ['explain<wbr>shell', 'Uzun komutu parçalara ayırır', 1201]] }),
         steps: [
           { id: 'hel-ls', banner: 'images/ls.jpg',
             alt: { task: '/var dizinine geçmeden, içinde neler olduğunu listele.', hint: 'ls ve ardından dizinin yolu.', solution: 'ls /var',
@@ -887,7 +915,7 @@
       },
       {
         id: 'system-information', title: 'Sistemi Tanımak', kind: 'interactive',
-        end: LAB.fig('sistem-son', 1520, 560, { labels: [['Kim', 'whoami, id', 242], ['Makine', 'uname, hostname', 480], ['Process', 'ps', 995], ['Disk', 'lsblk', 1232]] }),
+        end: LAB.fig('sistem-son', 1520, 560, { labels: [['Kim', 'whoami, id', 290], ['Makine', 'uname, hostname', 548], ['Process', 'ps', 986], ['Disk', 'lsblk', 1220]] }),
         steps: [
           { id: 'sys-whoami', banner: 'images/aynalar.jpg',
             alt: { machine: 'depo', task: 'Başka bir sunucuda shell açtın. Burada hangi kullanıcısın?', hint: 'Önceki makinede de ilk bunu sormuştun.', solution: 'whoami',
@@ -1047,7 +1075,7 @@
       },
       {
         id: 'network-and-remote', title: 'Ağ ve Uzak Bağlantı', kind: 'interactive',
-        end: LAB.fig('ag-son', 1520, 560, { labels: [['Adres', 'ip a', 175], ['Port', 'ss -tln', 465], ['Process', 'ss -tlnp', 760], ['SSH', 'ssh kullanıcı@adres', 1190]] }),
+        end: LAB.fig('ag-son', 1520, 560, { labels: [['Adres', 'ip a', 202], ['Port', 'ss -tln', 496], ['Process', 'ss -tlnp', 910], ['SSH', 'ssh kullanıcı@adres', 1250]] }),
         steps: [
           { id: 'sys-ip', banner: 'images/posta.jpg',
             alt: { question: 'Web sunucusunu test eden arkadaşın "Tarayıcıya hangi adresi yazayım?" diye soruyor. Hangisini verirsin?', output: '1: lo: <LOOPBACK,UP,LOWER_UP>\n    inet 127.0.0.1/8 scope host lo\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP>\n    link/ether 00:50:56:b9:1c:7e\n    inet 192.168.1.40/24 scope global eth0', options: [

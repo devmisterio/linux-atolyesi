@@ -29,6 +29,12 @@
   const SERVICE = { 22: 'ssh', 80: 'http', 68: 'bootpc', 3306: 'mysql', 8080: 'http-alt', 51544: '51544' };
   const PEER = '10.10.14.5';
 
+  // Yalnızca bash'in içinde bulunan komutlar: /usr/bin altında dosyaları yoktur
+  const NOT_FILE = ['cd', 'exit', 'export', 'help', 'history', 'logout', 'source', 'type', 'unset'];
+
+  // Kılavuzu 8. bölümde olan araçların çoğu (ip, ss, sudo) yine de /usr/bin altındadır
+  const home = c => `/usr/${c === 'ifconfig' ? 's' : ''}bin/${c}`;
+
   /* ---------- Dosya sistemi ---------- */
   function buildFs(m) {
     const top = { dir: true, kids: {}, owner: 'root', group: 'root', mode: 0o755, mtime: D0 };
@@ -45,15 +51,35 @@
         n = n.kids[p];
       });
     };
-    ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'run', 'sbin', 'srv', 'sys', 'usr/bin', 'usr/lib', 'usr/local/bin', 'usr/sbin', 'usr/share', 'boot/grub', 'var/log', 'var/www'].forEach(d => add('/' + d, null));
+    ['boot', 'dev/pts', 'etc', 'home', 'media', 'mnt', 'opt', 'run', 'srv', 'usr/bin', 'usr/lib/systemd', 'usr/local/bin', 'usr/sbin', 'usr/share/man', 'boot/grub', 'var/cache', 'var/lib', 'var/log', 'var/mail', 'var/spool/cron', 'var/www'].forEach(d => add('/' + d, null));
+    // Yeni sistemlerde /bin, /sbin ve /lib, /usr altındaki eşine bağlantıdır
+    ['bin', 'lib', 'sbin'].forEach(d => add('/' + d, '', { link: 'usr/' + d, mode: 0o777, size: 4 + d.length }));
+    const exe = { mode: 0o755, size: 68496 };
+    ['bash', 'dash', 'man', ...Object.keys(commands).filter(c => MAN[c] && !NOT_FILE.includes(c)), ...(m.osId === 'debian' ? ['zsh'] : ['docker', 'node'])].forEach(c => add(home(c), '', exe));
+    add('/usr/bin/sh', '', { link: 'dash', mode: 0o777, size: 4 }); add('/usr/bin/rbash', '', { link: 'bash', mode: 0o777, size: 4 });
+    ['cron', 'sshd', ...(m.socks.some(x => x[3] === 'nginx') ? ['nginx'] : []), ...(m.services ? ['mysqld'] : [])].forEach(c => add('/usr/sbin/' + c, '', exe));
+    // Aygıtlar: ls -l boyut yerine sürücü numaralarını gösterir
+    [['null', 'c', 1, 3], ['zero', 'c', 1, 5], ['random', 'c', 1, 8], ['urandom', 'c', 1, 9], ['tty', 'c', 5, 0, 'tty'], ['sda', 'b', 8, 0, 'disk'], ['sda1', 'b', 8, 1, 'disk']].forEach(([n, dev, a, b, group = 'root']) => add('/dev/' + n, '', { dev, nums: `${a}, ${b}`, size: 0, group, mode: dev === 'b' ? 0o660 : 0o666 }));
+    // /proc ve /sys diskte yer kaplamaz, kernel anında üretir
+    ['proc', 'sys'].forEach(d => add('/' + d, null, { mode: 0o555, size: 0 }));
+    m.procs.forEach(p => { const own = { owner: p.user, group: p.user, size: 0 }, name = p.cmd.split(/[ :]/)[0].split('/').pop(); add('/proc/' + p.pid, null, { ...own, mode: 0o555 }); add(`/proc/${p.pid}/comm`, name + '\n', own); add(`/proc/${p.pid}/status`, `Name:\t${name}\nState:\tS (sleeping)\nPid:\t${p.pid}\n`, { ...own, mode: 0o444 }); });
+    add('/etc/ssh/sshd_config', 'Include /etc/ssh/sshd_config.d/*.conf\nUsePAM yes\nX11Forwarding yes\nSubsystem sftp /usr/lib/openssh/sftp-server\n');
+    if (m.socks.some(x => x[3] === 'nginx')) add('/etc/nginx/nginx.conf', 'user www-data;\nworker_processes 1;\npid /run/nginx.pid;\n');
+    ['initrd.img', 'System.map', 'config'].forEach((x, i) => add(`/boot/${x}-${m.kernel}`, '', { size: [39845888, 4702208, 259072][i] }));
     add('/tmp', null, { mode: 0o1777 });
     add('/root', null, { mode: 0o700 });
     add('/root/not.txt', 'root kullanıcısının home dizini /home altında değil, /root dizinindedir.\n');
     add('/etc/hostname', m.host + '\n');
     add('/boot/vmlinuz-' + m.kernel, '', { size: 8192000 });
     add('/etc/hosts', `127.0.0.1\tlocalhost\n127.0.1.1\t${m.host}\n` + Object.values(MACHINES).filter(x => x !== m).map(x => `${x.ip}\t${x.host}\n`).join(''));
-    add('/etc/os-release', `PRETTY_NAME="${m.os}"\nID=${m.osId}\n`);
-    add('/etc/shells', '/bin/sh\n/bin/bash\n/usr/bin/zsh\n');
+    // Gerçekte olduğu gibi asıl dosya /usr/lib altındadır, /etc'deki ona bağlantıdır
+    add('/usr/lib/os-release', m.osId === 'debian'
+      ? 'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\nVERSION="12 (bookworm)"\nVERSION_CODENAME=bookworm\nID=debian\nHOME_URL="https://www.debian.org/"\nSUPPORT_URL="https://www.debian.org/support"\nBUG_REPORT_URL="https://bugs.debian.org/"\n'
+      : 'NAME="Ubuntu"\nVERSION="20.04.6 LTS (Focal Fossa)"\nID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 20.04.6 LTS"\nVERSION_ID="20.04"\nHOME_URL="https://www.ubuntu.com/"\nSUPPORT_URL="https://help.ubuntu.com/"\nBUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"\nPRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"\nVERSION_CODENAME=focal\nUBUNTU_CODENAME=focal\n');
+    add('/etc/os-release', '', { link: '../usr/lib/os-release', mode: 0o777, size: 21 });
+    add('/etc/debian_version', m.osId === 'debian' ? '12.5\n' : 'bullseye/sid\n');
+    add('/etc/issue', (m.osId === 'debian' ? 'Debian GNU/Linux 12' : m.os) + ' \\n \\l\n\n');
+    add('/etc/shells', '# /etc/shells: valid login shells\n' + ['sh', 'bash', 'rbash', 'dash', ...(m.osId === 'debian' ? ['zsh'] : [])].map(x => `/bin/${x}\n/usr/bin/${x}\n`).join(''));
     const passwd = `root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\n` + (m.services || []).map(([n, id, home, sh]) => `${n}:x:${id}:${id}::${home}:${sh}\n`).join('') + [m.user, ...m.others].map(x => `${x.name}:x:${x.uid}:${x.uid}::/home/${x.name}:/bin/bash\n`).join('');
     m.accounts = new Map(passwd.trim().split('\n').map(l => l.split(':')).map(([name, , uid, gid, , home, shell]) => [name, { uid: +uid, gid: +gid, home, shell }]));
     add('/etc/passwd', passwd);
@@ -64,7 +90,7 @@
     m.others.forEach(x => add('/home/' + x.name, null, { owner: x.name, group: x.name, mode: 0o700 }));
     add('/etc/shadow', 'root:*:20000:0:99999:7:::\n', { mode: 0o640, group: 'shadow' });
     if (m.socks.some(x => x[3] === 'nginx')) add('/var/www/html/index.nginx-debian.html', '<!DOCTYPE html>\n<title>Welcome to nginx!</title>\n<h1>Welcome to nginx!</h1>\n');
-    add('/proc/version', `Linux version ${m.kernel} ${m.version}\n`);
+    add('/proc/version', `Linux version ${m.kernel} ${m.version}\n`, { mode: 0o444, size: 0 });
     add('/var/log/auth.log', `Nov  3 09:12:01 ${m.host} sshd[1311]: Accepted publickey for ${u} from ${PEER} port 51544 ssh2\n`, { mode: 0o640, group: 'adm' });
     add('/var/log/syslog', `Nov  3 09:10:22 ${m.host} kernel: Linux version ${m.kernel}\nNov  3 09:10:31 ${m.host} systemd[1]: Started OpenBSD Secure Shell server.\n`, { mode: 0o640, group: 'adm' });
     const H = '/home/' + u, own = { owner: u, group: u };
@@ -215,7 +241,7 @@
     }
     // bash -c ve su -c: komutu ayrı bir shell'de çalıştırır, oturum açık kalmaz
     sub(user, cwd, line) {
-      const history = this.history, depth = this.sessions.length; this.history = []; this.login(user, cwd);
+      const history = this.history, depth = this.sessions.length; this.history = []; this.login(user, cwd); delete this.vars.PS1;
       try { const { out, err, code, ran } = this.run(line); return { out, err, code, ran }; } finally { this.sessions.length = depth; this.history = history; }
     }
     // !! son komutun yerine geçer; tek tırnak içinde ve \ ile kaçırılınca olduğu gibi kalır
@@ -240,7 +266,7 @@
       const d = new Date(), h12 = pad(d.getHours() % 12 || 12);
       const map = { u: this.user, h: this.m.host.split('.')[0], H: this.m.host, w: this.tilde(this.cwd), W: this.cwd === this.s.home ? '~' : this.cwd.split('/').pop() || '/', $: this.user === 'root' ? '#' : '$', d: `${DAY[d.getDay()]} ${MON[d.getMonth()]} ${pad(d.getDate())}`, t: hms(d), T: h12 + hms(d).slice(2), '@': `${h12}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`, A: hms(d).slice(0, 5), n: '\n', r: '', s: 'bash', j: '0', '\\': '\\', '[': '', ']': '', e: '' };
       return (this.vars.PS1 || '')
-        .replace(/\\D\{([^}]*)\}/g, (_, f) => (f || '%H:%M:%S').replace(/%([YmdHMS])/g, (x, c) => ({ Y: d.getFullYear(), m: pad(d.getMonth() + 1), d: pad(d.getDate()), H: pad(d.getHours()), M: pad(d.getMinutes()), S: pad(d.getSeconds()) })[c]))
+        .replace(/\\D\{([^}]*)\}/g, (_, f) => (f || '%H:%M:%S').replace(/%F/g, '%Y-%m-%d').replace(/%T/g, '%H:%M:%S').replace(/%([YmdHMS])/g, (x, c) => ({ Y: d.getFullYear(), m: pad(d.getMonth() + 1), d: pad(d.getDate()), H: pad(d.getHours()), M: pad(d.getMinutes()), S: pad(d.getSeconds()) })[c]))
         .replace(/\\(.)/g, (x, c) => (c in map ? map[c] : x));
     }
 
@@ -255,13 +281,15 @@
       const sh = n.owner === this.user ? 6 : this.groups().some(g => g[1] === n.group) ? 3 : 0;
       return !!((n.mode >> sh) & bit);
     }
-    node(p) {
-      let n = this.fs;
-      for (const x of this.abs(p).split('/').filter(Boolean)) {
+    // keep: son parça bağlantıysa hedefine gitmez, bağlantının kendisini verir (ls -l /bin)
+    node(p, keep) {
+      let n = this.fs; const path = this.abs(p).split('/').filter(Boolean);
+      for (const [i, x] of path.entries()) {
         if (!n.dir) throw new ShellError('Not a directory');
         if (!this.can(n, 1)) throw new ShellError('Permission denied');
         n = Object.hasOwn(n.kids, x) ? n.kids[x] : null;
         if (!n) throw new ShellError('No such file or directory');
+        if (n.link && !(keep && i === path.length - 1)) n = this.node('/' + n.link);
       }
       return n;
     }
@@ -278,6 +306,7 @@
       try { parent = this.node(full.slice(0, cut) || '/'); } catch (e) { throw new ShellError(`bash: ${p}: ${e.message}`); }
       if (!parent.dir) throw new ShellError(`bash: ${p}: Not a directory`);
       cur = base && Object.hasOwn(parent.kids, base) ? parent.kids[base] : null;
+      if (cur && cur.link) cur = this.node(full);
       if (!base || (cur && cur.dir)) throw new ShellError(`bash: ${p}: Is a directory`);
       if (!this.can(cur || parent, 2)) throw new ShellError(`bash: ${p}: Permission denied`);
       if (cur) { cur.text = append ? cur.text + text : text; delete cur.size; cur.mtime = Date.now(); }
@@ -410,6 +439,7 @@
           let n; try { n = this.node(name); } catch (e) { fail(e.message, e.message.startsWith('No such') ? 127 : 126); }
           fail(n.dir ? 'Is a directory' : n.mode & 0o111 ? 'Simülasyon: dosya çalıştırma henüz desteklenmiyor.' : 'Permission denied', 126);
         }
+        if (!fn && ['sh', 'dash', 'zsh'].includes(name) && this.sub(this.user, '/', 'which ' + name).out) throw new ShellError(`Simülasyon: ${name} bu makinede kurulu, ama burada yalnızca Bash çalışır.`);
         if (!fn && /^!./.test(name)) throw new ShellError('Simülasyon: ! ile geçmişten komut çağırma henüz yok. ↑ veya Ctrl+R kullan.');
         if (!fn) {
           const known = EXTRA.some(e => e[0] === name && e[1] !== 5) || REAL.includes(name);
@@ -438,7 +468,7 @@
         try {
           const n = this.node(dir.replace(/^~(?=\/)/, this.s.home) || '.');
           if (!this.can(n, 4)) return { line, list: [] };
-          list = Object.keys(n.kids || {}).filter(k => k.startsWith(base) && (base[0] === '.' || k[0] !== '.')).sort().map(k => dir + k + (n.kids[k].dir ? '/' : ' '));
+          list = Object.keys(n.kids || {}).filter(k => k.startsWith(base) && (base[0] === '.' || k[0] !== '.')).sort().map(k => dir + k + (n.kids[k].dir || n.kids[k].link ? '/' : ' '));
         } catch (e) { list = []; }
       }
       if (!list.length) return { line, list: [] };
@@ -449,11 +479,11 @@
   }
 
   /* ---------- Komutlar ---------- */
-  const REAL = ['info', 'dir', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'pgrep', 'set', 'free', 'uptime', 'apt', 'dpkg', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
+  const REAL = ['info', 'dir', 'script', 'touch', 'nano', 'vim', 'vi', 'less', 'more', 'awk', 'sed', 'tar', 'top', 'htop', 'pgrep', 'set', 'free', 'uptime', 'apt', 'dpkg', 'lsb_release', 'hostnamectl', 'wget', 'ping', 'tree', 'locate', 'tmux', 'alias', 'script', 'docker', 'file', 'stat', 'less', 'cut', 'uniq', 'tr', 'w', 'last'];
   const size = n => n.size ?? (n.dir ? 4096 : new TextEncoder().encode(n.text).length);
   // GNU ls gibi hep yukarı yuvarlar: 5140K -> 5.1M
   const human = b => { let u = 0; while (b >= 1024 && u < 4) { b /= 1024; u++; } return !u ? String(b) : (b <= 9.9 ? (Math.ceil(b * 10) / 10).toFixed(1) : Math.ceil(b)) + ' KMGT'[u]; };
-  const perms = n => (n.dir ? 'd' : '-') + [6, 3, 0].map(s => 'rwx'.split('').map((c, i) => (n.mode >> s) & (4 >> i) ? c : '-').join('')).join('').replace(/.$/, c => n.mode & 0o1000 ? 't' : c);
+  const perms = n => (n.dir ? 'd' : n.link ? 'l' : n.dev || '-') + [6, 3, 0].map(s => 'rwx'.split('').map((c, i) => (n.mode >> s) & (4 >> i) ? c : '-').join('')).join('').replace(/.$/, c => n.mode & 0o1000 ? 't' : c);
   const when = t => { const d = new Date(t); return `${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const lines = t => { const a = t.split('\n'); if (a[a.length - 1] === '') a.pop(); return a; };
   // head, tail ve sort dosyayı açamayınca ne yapmaya çalıştıklarını da yazar
@@ -512,7 +542,7 @@
       const order = es => { es.sort((a, b) => by === 'S' ? size(b[1]) - size(a[1]) || a[0].localeCompare(b[0]) : by === 't' ? b[1].mtime - a[1].mtime || a[0].localeCompare(b[0]) : a[0].replace(/^\.+/, '').localeCompare(b[0].replace(/^\.+/, ''))); if (f.has('r')) es.reverse(); return es; };
       const show = es => {
         if (f.has('l')) {
-          const rows = es.map(([k, n]) => [perms(n), n.dir ? '2' : '1', n.owner, n.group, f.has('h') ? human(size(n)) : String(size(n)), when(n.mtime), k]);
+          const rows = es.map(([k, n]) => [perms(n), n.dir ? '2' : '1', n.owner, n.group, n.nums || (f.has('h') ? human(size(n)) : String(size(n))), when(n.mtime), n.link ? `${k} -> ${n.link}` : k]);
           const w = i => Math.max(0, ...rows.map(r => r[i].length));
           return rows.map(r => `${r[0]} ${r[1]} ${r[2].padEnd(w(2))} ${r[3].padEnd(w(3))} ${r[4].padStart(w(4))} ${r[5]} ${r[6]}\n`).join('');
         }
@@ -524,12 +554,12 @@
         let es = Object.entries(n.kids).filter(([k]) => f.has('a') || f.has('A') || k[0] !== '.');
         const kids = order(es.slice());
         if (f.has('a')) es = [['.', n], ['..', sh.fs], ...es];
-        out += (title ? `${out ? '\n' : ''}${label}:\n` : '') + (f.has('l') ? `total ${(n => f.has('h') ? human(n * 1024) : n)(es.reduce((t, e) => t + Math.ceil(size(e[1]) / 4096) * 4, 0))}\n` : '') + show(order(es));
+        out += (title ? `${out ? '\n' : ''}${label}:\n` : '') + (f.has('l') ? `total ${(n => f.has('h') ? human(n * 1024) : n)(es.reduce((t, e) => t + (e[1].link ? 0 : Math.ceil(size(e[1]) / 4096) * 4), 0))}\n` : '') + show(order(es));
         if (f.has('R')) kids.filter(e => e[1].dir).forEach(([k, c]) => dir(label.replace(/\/$/, '') + '/' + k, c, true));
       };
       const files = [], dirs = [];
       (rest.length ? rest : ['.']).forEach(p => {
-        try { const n = sh.node(p); (n.dir && !f.has('d') ? dirs : files).push([p, n]); } catch (e) { if (!(e instanceof ShellError)) throw e; err += `ls: cannot access '${p}': ${e.message}\n`; }
+        try { const n = sh.node(p, (f.has('l') || f.has('d')) && !p.endsWith('/')); (n.dir && !f.has('d') ? dirs : files).push([p, n]); } catch (e) { if (!(e instanceof ShellError)) throw e; err += `ls: cannot access '${p}': ${e.message}\n`; }
       });
       out += show(order(files));
       dirs.forEach(([p, n]) => dir(p, n, rest.length > 1 || f.has('R')));
@@ -652,6 +682,9 @@
       if (!args.length) return commands.env(sh, []);
       const v = args.filter(k => sh.s.exported.has(k) && k in sh.vars);
       return { out: v.map(k => sh.vars[k] + '\n').join(''), code: v.length === args.length ? 0 : 1 };
+    },
+    unset(sh, args) {
+      args.filter(a => !/^-[vf]$/.test(a)).forEach(k => { if (!/^[A-Za-z_]\w*$/.test(k)) throw new ShellError(`bash: unset: \`${k}': not a valid identifier`); delete sh.vars[k]; sh.s.exported.delete(k); });
     },
     export(sh, args) {
       if (!args.length) return [...sh.s.exported].sort().map(k => `declare -x ${k}="${sh.vars[k] ?? ''}"\n`).join('');
@@ -784,7 +817,10 @@
         return Object.keys(v).filter(k => !f.size || f.has(k)).map(k => v[k]).join(' ') + (rest[i] ? ' ' + rest[i] : '') + '\n';
       }).join('');
     },
-    which(sh, args) { const v = args.filter(a => Object.hasOwn(commands, a) && !MAN[a].builtin); return { out: v.map(a => `/usr/${MAN[a].sec === 8 ? 's' : ''}bin/${a}\n`).join(''), code: v.length === args.length ? 0 : 1 }; },
+    which(sh, args) {
+      const bin = sh.node('/usr/bin').kids, v = args.map(a => Object.hasOwn(commands, a) && !MAN[a].builtin ? home(a) + '\n' : Object.hasOwn(bin, a) ? `/usr/bin/${a}\n` : '');
+      return { out: v.join(''), code: v.every(Boolean) ? 0 : 1 };
+    },
     ssh(sh, args) {
       let port = '22', user = null, i = 0;
       for (; i < args.length && args[i][0] === '-'; i++) {
@@ -866,6 +902,7 @@
         if (!args[1]) throw Object.assign(new ShellError('bash: -c: option requires an argument'), { code: 2 });
         return sh.sub(sh.user, sh.cwd, args[1]);
       }
+      if (args[0] === '--version') return `GNU bash, version ${sh.m.osId === 'debian' ? '5.2.15(1)' : '5.0.17(1)'}-release (x86_64-pc-linux-gnu)\n`;
       if (args.length) throw new ShellError('Simülasyon: bash burada yalnızca -c seçeneğini tanır ya da tek başına yazılınca yeni bir shell açar.');
       const old = sh.s; sh.login(sh.user, sh.cwd);
       old.exported.forEach(k => { if (k in old.vars) sh.vars[k] = old.vars[k]; sh.s.exported.add(k); });
@@ -903,7 +940,7 @@
       rest.forEach(n => {
         const cmd = Object.hasOwn(commands, n), extra = EXTRA.find(x => x[0] === n && x[1] !== 5 && x[1] !== 3), inside = n === 'alias' || (cmd && MAN[n].builtin), both = n === 'echo' || n === 'pwd', kinds = [];
         if (inside || both) kinds.push(['builtin', `${n} is a shell builtin`]);
-        if (!inside && (cmd || extra || REAL.includes(n))) { const p = `/usr/${(cmd ? MAN[n].sec : extra && extra[1]) === 8 ? 's' : ''}bin/${n}`; kinds.push(['file', `${n} is ${p}`]); }
+        if (!inside && (cmd || extra || REAL.includes(n))) { const p = cmd ? home(n) : `/usr/${extra && extra[1] === 8 ? 's' : ''}bin/${n}`; kinds.push(['file', `${n} is ${p}`]); }
         if (!kinds.length) { if (!f.has('t')) err += `bash: type: ${n}: not found\n`; miss = true; return; }
         out += (f.has('a') ? kinds : kinds.slice(0, 1)).map(x => x[f.has('t') ? 0 : 1] + '\n').join('');
       });
