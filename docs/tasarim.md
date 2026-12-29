@@ -21,6 +21,7 @@ Gerçek Linux çalıştırmak, HTB metinlerini kopyalamak, HTB sorularının cev
 - `index.html` çift tıklayınca açılır; internet ve derleme gerekmez.
 - Ders adımlardan oluşur: kısa anlatım, ardından bir terminal görevi veya quiz sorusu.
 - Görevler yazılan metne değil sonuca bakar.
+- Sonraki adıma geçince terminal oturumu sürer (dizin, kullanıcı, geçmiş), yalnızca ekran temizlenir. Terminal görevin makinesinde değilse adım bunu söyler ve dönüş yolunu gösterir.
 - Quizde yanlış cevap veya terminalde "Çözüm"e bakmak adımı tekrar listesine ekler. Terminalde serbest deneme yanlış sayılmaz.
 - Yardımsız ve ilk denemede çözülen adım 1, 3, 7 ve 21 gün arayla yeniden sorulur, sonra listeden çıkar. Yanlışta sıra baştan başlar. Bir tur en fazla 12 adımdır.
 - Yerleşik Linux terimleri zorla çevrilmez: "home dizini" yazılır, "ev dizini" yazılmaz.

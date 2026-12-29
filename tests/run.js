@@ -21,6 +21,14 @@ t('!! son komutu yineler', () => {
 t('~kullanıcı', () => { assert.equal(sh('echo ~root ~ogrenci/x ~yok').out, '/root /home/ogrenci/x ~yok\n'); assert.equal(sh("echo '~root'").out, '~root\n'); });
 t('sudo dosya yolu', () => assert.equal(sh('sudo /root/not.txt').err, 'sudo: /root/not.txt: command not found\n'));
 
+t('yanlış makinede uyarı', () => {
+  const st = LAB.chapters[1].lessons[0].steps.find(x => x.id === 'pro-history'), s = new Shell(), ok = l => st.check(LAB.context(s, s.run(l)));
+  assert.equal(LAB.away(s), ''); s.run(s.past().pop()); assert.equal(s.m.host, 'depo-02');
+  assert(!ok('history')); assert.match(LAB.away(s, st.machine), /depo-02.*atolye.*exit/); assert.equal(LAB.away(s, 'depo'), '');
+  s.run('exit'); assert.equal(LAB.away(s), ''); assert(ok('history'));
+  assert.match(LAB.away(new Shell('atolye'), 'depo'), /ssh svc-web@10\.10\.20\.7/);
+});
+
 /* Terminal */
 t('komut man kaydı', () => Object.keys(commands).forEach(c => assert(LabMan.MAN[c], c)));
 t('pipe', () => assert.equal(sh('ps aux | grep sshd | wc -l').out, '1\n'));

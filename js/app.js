@@ -42,11 +42,11 @@
     $('#main').classList.toggle('quiz', !!(st && st.question));
     if (needsTerm) {
       const machine = st.machine || 'atolye';
-      // Sırayla ilerlerken oturum sürer; atlayınca, tekrarda, clean adımlarda veya makine değişince yenisi açılır.
+      // Sırayla ilerlerken oturum sürer, yalnızca ekran temizlenir; atlayınca, tekrarda, clean adımlarda veya makine değişince yenisi açılır.
       if (fresh || view.review || (st.practice && st.setup) || st.clean || !shell || shell.machineId !== machine) {
         shell = new Shell(machine); (st.setup || []).forEach(l => shell.run(l)); shell.history = [];
         Term.reset(shell);
-      }
+      } else Term.clear();
     } else shell = null;
     closeNav(); renderNav(); renderStep(); $('#lesson').scrollTop = 0;
     if (needsTerm && !st.question && matchMedia('(pointer: fine)').matches) Term.focus();
@@ -288,6 +288,7 @@
   }
 
   function renderTask(card, st, note) {
+    const away = !solved && LAB.away(shell, st.machine); if (away) note = ['hmm', away];
     card.replaceChildren(el('p', 'ask', st.task));
     if (showHint && !solved) card.append(el('p', 'hint', st.hint));
     if (showSol && !solved) { const p = el('p', 'hint', 'Çözüm: '); p.append(el('code', '', st.solution), document.createTextNode(' Terminale kendin yaz.')); card.append(p); }
@@ -435,6 +436,8 @@
     }
     return {
       reset(s) { sh = s; seek = null; hist = s.past().length; draft = ''; above = null; input.value = ''; log.replaceChildren(); pager.hidden = true; pager.replaceChildren(); scroll.inert = false; print(`${s.m.host} (simülasyon). Komut listesi için: help`, 'dim'); prompt(); },
+      // clear komutu gibi: görüntü silinir; dizin, kullanıcı ve geçmiş kalır
+      clear() { seek = null; draft = ''; hist = sh.past().length; input.value = ''; log.replaceChildren(); pager.hidden = true; pager.replaceChildren(); scroll.inert = false; prompt(); },
       focus() { if (pager.hidden) input.focus({ preventScroll: true }); }
     };
   })();

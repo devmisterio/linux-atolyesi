@@ -17,6 +17,12 @@
       const l = labels.map(([t, d, x], i) => `<li style="--i:${i}${x ? `;--x:${pc(x, w)}` : ''}"><b>${t}</b>${d}</li>`).join('');
       return `<figure class="fig${flow ? ' flow' : ''}"><span class="pic"><img src="${src}" alt="" width="${w}" height="${h}">${LAB.scenes[name] || g + b}</span>${l && `<ol>${l}</ol>`}</figure>`;
     },
+    // Terminal görevin makinesinde değilse yol gösterir: ssh ile başka sunucuya geçmek kolay fark edilmez
+    away(shell, machine = 'atolye') {
+      if (!shell || shell.machineId === machine) return '';
+      const to = LabShell.MACHINES[machine], back = o => o && (o.machineId === machine || back(o.outer));
+      return `Şu an ${shell.m.host} sunucusundasın, bu görev ise ${to.host} makinesinde. ` + (back(shell.outer) ? `Terminale exit yazıp ${to.host} makinesine dön.` : `Dönmek için ssh ${to.user.name}@${to.ip} yaz.`);
+    },
     // Kontrol bağlamı: r = Shell.run sonucu
     context(shell, r) {
       const text = r.out + r.ran.map(x => x.page || '').join('');
